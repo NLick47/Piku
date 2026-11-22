@@ -83,7 +83,6 @@ class PixivRepository @Inject constructor(
     /**
      * 看图页列表。有会话走 app-api 全量详情（登录限定作品网页端 404，只有这条路拿得到）；
      * 未登录走网页端详情取页接口（每页 URL 由 pixiv 给，不再从缩略图猜）。
-     * regular 是 master1200 看图档；original 扩展名不定，仅作缺 regular 时的兜底。
      */
     suspend fun workPages(illustId: Long): Result<List<SourceWorkPage>> = apiCall {
         if (pixivAuth.hasSession()) {
@@ -1088,8 +1087,8 @@ internal fun PixivAppIllustFull.toSourceWorkPages(): List<SourceWorkPage> = when
     metaPages.isNotEmpty() -> metaPages.mapIndexed { index, page ->
         SourceWorkPage(
             url = page.imageUrls.medium.ifBlank { page.imageUrls.large },
-            fullUrl = page.imageUrls.large.ifBlank { page.originalImageUrl },
-            originalUrl = page.originalImageUrl,
+            fullUrl = page.imageUrls.large.ifBlank { page.imageUrls.original },
+            originalUrl = page.imageUrls.original.ifBlank { page.originalImageUrl },
             width = if (index == 0) width else 0,
             height = if (index == 0) height else 0,
         )
@@ -1097,8 +1096,8 @@ internal fun PixivAppIllustFull.toSourceWorkPages(): List<SourceWorkPage> = when
     else -> listOf(
         SourceWorkPage(
             url = imageUrls.medium.ifBlank { imageUrls.large },
-            fullUrl = imageUrls.large.ifBlank { metaSinglePage.originalImageUrl },
-            originalUrl = metaSinglePage.originalImageUrl,
+            fullUrl = imageUrls.large.ifBlank { imageUrls.original },
+            originalUrl = metaSinglePage.originalImageUrl.ifBlank { imageUrls.original },
             width = width,
             height = height,
         )

@@ -34,7 +34,7 @@ import okhttp3.OkHttpClient
 import java.io.File
 import javax.inject.Named
 
-private const val IMAGE_CACHE_DIR = "image_cache"
+internal const val IMAGE_CACHE_DIR = "image_cache"
 
 @HiltAndroidApp
 class PoipikuApplication : Application() {
@@ -80,15 +80,7 @@ class PoipikuApplication : Application() {
                 .allowHardware(false)
                 .precision(Precision.INEXACT)
                 .crossfade(200)
-                .diskCache {
-                    // 200MB：详情页每次打开都会预取首张原图（常见 1~4MB），50MB 装不下几张
-                    // 原图就会把列表用的 _360/_640 挤出去，返回列表反而要重新下载。
-                    // 目录是 cacheDir，系统存储紧张时可自行回收
-                    DiskCache.Builder()
-                        .directory(context.cacheDir.resolve(IMAGE_CACHE_DIR))
-                        .maxSizeBytes(200L * 1024 * 1024)
-                        .build()
-                }
+                .diskCache(entryPoint.imageDiskCache())
                 .build()
         }
 
@@ -134,8 +126,13 @@ class PoipikuApplication : Application() {
 
         fun crashLogStore(): CrashLogStore
 
-        @Named("image")
-        fun imageOkHttpClient(): OkHttpClient
+    @Named("image")
+    fun imageOkHttpClient(): OkHttpClient
+
+    fun imageDiskCache(): DiskCache
+
+    @Named("imageHdLoader")
+    fun imageHdLoader(): ImageLoader
 
         fun imageRetryInterceptor(): ImageRetryInterceptor
 

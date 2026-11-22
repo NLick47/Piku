@@ -329,6 +329,7 @@ fun MangaReader(
                 translatedImages = translatedImages,
                 onPageChanged = { page = it + 1 },
                 onLongPressImage = onLongPressImage,
+                onHdFailed = onHdToggle,
                 onTapCenter = onTapCenter,
             )
         } else {
@@ -344,6 +345,7 @@ fun MangaReader(
                 translatedImages = translatedImages,
                 onPageChanged = { page = it + 1 },
                 onLongPressImage = onLongPressImage,
+                onHdFailed = onHdToggle,
                 onStep = ::step,
                 onTapCenter = onTapCenter,
             )
@@ -465,6 +467,7 @@ private fun PagedReader(
     translatedImages: Map<Int, android.graphics.Bitmap>,
     onPageChanged: (Int) -> Unit,
     onLongPressImage: (Int) -> Unit,
+    onHdFailed: (Int) -> Unit,
     onStep: (Int) -> Unit,
     onTapCenter: () -> Unit,
 ) {
@@ -540,6 +543,7 @@ private fun PagedReader(
                 preview = previews[index],
                 contentScale = if (settings.fillWidth) ContentScale.FillWidth else ContentScale.Fit,
                 onLongPress = { onLongPressImage(index) },
+                onHdError = { onHdFailed(index) },
                 // 只有铺满宽要按比例定高；整页模式传 null，省掉一次必然的重组
                 onIntrinsicAspect = if (settings.fillWidth) {
                     { aspects[index] = it }
@@ -614,6 +618,7 @@ private fun ScrollReader(
     translatedImages: Map<Int, android.graphics.Bitmap>,
     onPageChanged: (Int) -> Unit,
     onLongPressImage: (Int) -> Unit,
+    onHdFailed: (Int) -> Unit,
     onTapCenter: () -> Unit,
 ) {
     val listState = rememberLazyListState(
@@ -658,6 +663,7 @@ private fun ScrollReader(
                 preview = previews[index],
                 contentScale = ContentScale.Fit,
                 onLongPress = { onLongPressImage(index) },
+                onHdError = { onHdFailed(index) },
                 onIntrinsicAspect = { aspects[index] = it },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -680,6 +686,7 @@ private fun PageCell(
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
     onIntrinsicAspect: ((Float) -> Unit)? = null,
+    onHdError: () -> Unit = {},
 ) {
     val bitmap = if (imageTranslated) translatedImages[pageIndex] else null
     if (bitmap != null) {
@@ -699,6 +706,7 @@ private fun PageCell(
             preview = preview,
             onIntrinsicAspect = onIntrinsicAspect,
             onLongPress = onLongPress,
+            onHdError = onHdError,
             modifier = modifier,
         )
     }

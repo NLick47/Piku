@@ -19,6 +19,8 @@ internal object NetworkTuning {
     /** 图片 client 的总超时：原生通道要把地址池逐个试完，比常规线路的预算宽 */
     const val IMAGE_CALL_TIMEOUT_MS = 30_000L
 
+    const val HD_IMAGE_CALL_TIMEOUT_MS = 180_000L
+
     /** 常规线路（直连/中继）自己的预算：比总超时更紧，避免坏网下白等到最后才切原生 */
     const val MANAGED_ROUTE_BUDGET_MS = 15_000L
 

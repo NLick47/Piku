@@ -81,6 +81,7 @@ data class PixivAppImageUrls(
     @SerialName("square_medium") val squareMedium: String = "",
     val medium: String = "",
     val large: String = "",
+    val original: String = "",
 )
 
 @Serializable

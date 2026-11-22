@@ -20,8 +20,19 @@ import com.piku.client.core.network.image.ImageRelayInterceptor
 import com.piku.client.source.pixiv.data.ech.NativeEch
 import com.piku.client.core.network.image.ImageUpstream
 import com.piku.client.core.network.image.ImageRetryInterceptor
+import com.piku.client.core.network.image.ImageRetryPolicy
 import com.piku.client.core.network.image.ImageRouteProbe
 import com.piku.client.core.network.image.ImageRouteController
+import coil3.ImageLoader
+import coil3.disk.DiskCache
+import coil3.disk.directory
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.allowHardware
+import coil3.request.crossfade
+import coil3.serviceLoaderEnabled
+import coil3.size.Precision
+import com.piku.client.IMAGE_CACHE_DIR
+import kotlinx.coroutines.Dispatchers
 import com.piku.client.core.network.http.LenientJsonConverterFactory
 import com.piku.client.core.network.diag.NetworkDiagnosis
 import com.piku.client.core.network.diag.NetworkDiagnostics
@@ -248,6 +259,54 @@ object NetworkModule {
             // 加在最后：它离网络最近，看到的是中转改写之后的域名
             .addInterceptor(ImageNetworkInterceptor(imageDiagnostics, runtime))
             .build()
+
+    @Provides
+    @Singleton
+    @Named("imageHd")
+    fun provideImageHdOkHttpClient(
+        @Named("image") image: OkHttpClient,
+    ): OkHttpClient =
+        image.newBuilder()
+            .callTimeout(NetworkTuning.HD_IMAGE_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .build()
+
+    @Provides
+    @Singleton
+    fun provideImageDiskCache(@ApplicationContext context: Context): DiskCache =
+        DiskCache.Builder()
+            .directory(context.cacheDir.resolve(IMAGE_CACHE_DIR))
+            .maxSizeBytes(200L * 1024 * 1024)
+            .build()
+
+    @Provides
+    @Singleton
+    @Named("imageHdLoader")
+    fun provideImageHdLoader(
+        @ApplicationContext context: Context,
+        @Named("imageHd") client: OkHttpClient,
+        runtime: NetworkRuntime,
+        diagnostics: NetworkDiagnostics,
+        routeController: ImageRouteController,
+        diskCache: DiskCache,
+    ): ImageLoader = ImageLoader.Builder(context)
+        .components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { client }))
+            add(
+                ImageRetryInterceptor(
+                    runtime,
+                    policy = ImageRetryPolicy(maxRetries = 1),
+                    diagnostics = diagnostics,
+                    routeController = routeController,
+                ),
+            )
+        }
+        .serviceLoaderEnabled(false)
+        .interceptorCoroutineContext(Dispatchers.IO)
+        .allowHardware(false)
+        .precision(Precision.INEXACT)
+        .crossfade(200)
+        .diskCache(diskCache)
+        .build()
 
     @Provides
     @Singleton

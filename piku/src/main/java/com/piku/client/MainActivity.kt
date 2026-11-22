@@ -16,15 +16,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import coil3.ImageLoader
 import com.piku.client.core.storage.media.ImageShareHelper
 import com.piku.client.core.storage.prefs.LanguageStore
 import com.piku.client.core.storage.prefs.SettingsRepository
+import com.piku.client.core.ui.common.LocalHdImageLoader
 import com.piku.client.core.model.AppLanguage
 import com.piku.client.core.model.ThemeMode
 import com.piku.client.core.privacy.AppLockController
@@ -35,6 +38,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.util.Locale
 import javax.inject.Inject
+import javax.inject.Named
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -47,6 +51,10 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var appLockController: AppLockController
+
+    @Inject
+    @Named("imageHdLoader")
+    lateinit var hdImageLoader: ImageLoader
 
     private val pendingDeepLink = mutableStateOf<String?>(null)
 
@@ -79,17 +87,19 @@ class MainActivity : FragmentActivity() {
             val themeMode by settingsRepository.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
             val systemDark = isSystemInDarkTheme()
             val dark = themeMode.isDark(systemDark)
-            PoipikuTheme(darkTheme = dark) {
-                SystemBarIconsFollowAppTheme(window = window, dark = dark)
-                // 锁定遮罩盖在 NavHost 上而不换出组合树：保住页面状态
-                val locked by appLockController.locked.collectAsState()
-                Box {
-                    AppNavHost(
-                        deepLink = pendingDeepLink.value,
-                        onDeepLinkConsumed = { pendingDeepLink.value = null },
-                    )
-                    if (locked) {
-                        AppLockOverlay(onUnlock = ::requestUnlock)
+            CompositionLocalProvider(LocalHdImageLoader provides hdImageLoader) {
+                PoipikuTheme(darkTheme = dark) {
+                    SystemBarIconsFollowAppTheme(window = window, dark = dark)
+                    // 锁定遮罩盖在 NavHost 上而不换出组合树：保住页面状态
+                    val locked by appLockController.locked.collectAsState()
+                    Box {
+                        AppNavHost(
+                            deepLink = pendingDeepLink.value,
+                            onDeepLinkConsumed = { pendingDeepLink.value = null },
+                        )
+                        if (locked) {
+                            AppLockOverlay(onUnlock = ::requestUnlock)
+                        }
                     }
                 }
             }

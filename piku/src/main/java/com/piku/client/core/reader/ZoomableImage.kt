@@ -1,6 +1,7 @@
 package com.piku.client.core.reader
 import com.piku.client.core.reader.ViewerImage
 
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -36,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastForEach
 import coil3.compose.SubcomposeAsyncImage
+import com.piku.client.core.ui.common.LocalHdImageLoader
 import com.piku.client.core.ui.common.rememberAnimatedImage
+import com.piku.client.core.ui.detail.diagImageUrl
 import com.piku.client.core.ui.theme.PikuColors
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.delay
@@ -150,6 +153,7 @@ internal fun ZoomableImage(
     /** 量到原图宽高比后回传：滚动模式靠它定每页高度 */
     onIntrinsicAspect: ((Float) -> Unit)? = null,
     onLongPress: () -> Unit,
+    onHdError: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var zoom by remember { mutableStateOf(ZoomState()) }
@@ -314,10 +318,14 @@ internal fun ZoomableImage(
         if (hdUrl != null && hdUrl != image.fullUrl) {
             SubcomposeAsyncImage(
                 model = rememberAnimatedImage(hdUrl),
+                imageLoader = LocalHdImageLoader.current,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 colorFilter = PikuColors.tameWhiteFilter,
                 modifier = Modifier.fillMaxSize(),
+                onLoading = {
+                    Log.d("PikuDiag", "mangaHd loading url=${diagImageUrl(hdUrl)}")
+                },
                 loading = {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(
@@ -327,8 +335,13 @@ internal fun ZoomableImage(
                         )
                     }
                 },
-                // 原图拉不动就停在清晰档：下层一直有图，失败无感
-                error = {},
+                onSuccess = {
+                    Log.d("PikuDiag", "mangaHd success url=${diagImageUrl(hdUrl)}")
+                },
+                onError = { result ->
+                    Log.w("PikuDiag", "mangaHd error url=${diagImageUrl(hdUrl)} ${result.result.throwable}")
+                    onHdError()
+                },
             )
         }
     }
