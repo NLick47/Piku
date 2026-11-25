@@ -12,6 +12,7 @@ import com.piku.client.core.storage.db.HistoryDao
 import com.piku.client.source.poipiku.data.local.PopularTagCacheRepository
 import com.piku.client.core.storage.db.SearchKeywordDao
 import com.piku.client.core.storage.prefs.SettingsRepository
+import com.piku.client.core.storage.prefs.SearchFilterMemoryStore
 import com.piku.client.core.storage.db.TranslationDao
 import com.piku.client.core.storage.db.WorkPasswordDao
 import com.piku.client.source.poipiku.data.local.WorkPasswordRepository
@@ -86,6 +87,11 @@ object DatabaseModule {
     @Singleton
     fun provideSettingsRepository(prefs: SharedPreferences): SettingsRepository =
         SettingsRepository(prefs)
+
+    @Provides
+    @Singleton
+    fun provideSearchFilterMemoryStore(prefs: SharedPreferences): SearchFilterMemoryStore =
+        SearchFilterMemoryStore(prefs)
 
     /** 手动大模型 API 的密钥存储：独立 Keystore alias，和账号凭据互不影响 */
     @Provides

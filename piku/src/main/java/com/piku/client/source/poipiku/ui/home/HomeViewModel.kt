@@ -99,7 +99,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val DEBUG_FORCE_SOURCE_ONBOARDING = true
+private const val DEBUG_FORCE_SOURCE_ONBOARDING = false
 
 /** 检查更新状态机：弹层内结果区据此渲染 */
 sealed interface UpdateCheckState {

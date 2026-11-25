@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搜索筛选重构 · 常用/高级折叠 + 搜索记忆</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    background: #EDEBE7; color: #2C2C2C; padding: 40px 32px 72px;
+  }
+  .page-head { max-width: 1440px; margin: 0 auto 26px; }
+  .page-head h1 { font-size: 23px; font-weight: 700; }
+  .page-head p { font-size: 13px; color: #8A857D; margin-top: 8px; line-height: 1.75; max-width: 1100px; }
+
+  /* ---- 设计说明区 ---- */
+  .spec { max-width: 1440px; margin: 0 auto 36px; background: #fff; border: 1px solid #E8E4DE; border-radius: 18px; padding: 24px 28px; }
+  .spec h2 { font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+  .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+  .sw { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #6E6961; }
+  .sw i { width: 22px; height: 22px; border-radius: 6px; border: .5px solid rgba(0,0,0,.12); display: block; }
+  .sw b { display: block; font-size: 11px; color: #2C2C2C; font-weight: 600; }
+  .sw span { display: block; font-size: 10px; color: #A09A92; }
+  .spec ul { list-style: none; font-size: 12px; color: #6E6961; line-height: 1.9; }
+  .spec ul b { color: #2C2C2C; font-weight: 600; }
+  .spec table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  .spec th, .spec td { text-align: left; padding: 7px 10px; border-bottom: .5px solid #EEEAE3; color: #6E6961; }
+  .spec th { color: #2C2C2C; font-weight: 600; background: #F7F5F2; }
+  .spec td.ok { color: #4C8A5A; } .spec td.no { color: #B4767A; }
+  .spec-foot { font-size: 11px; color: #A09A92; margin-top: 14px; line-height: 1.7; }
+
+  /* ---- 多屏对比板 ---- */
+  .board { display: flex; flex-wrap: wrap; gap: 40px 34px; justify-content: center; align-items: flex-start; max-width: 1440px; margin: 0 auto; }
+  figure { display: flex; flex-direction: column; align-items: center; max-width: 470px; }
+  figcaption { font-size: 13px; font-weight: 600; color: #4A463F; margin-bottom: 6px; text-align: center; }
+  figcaption small { display: block; font-size: 11px; font-weight: 400; color: #9A948C; margin-top: 4px; line-height: 1.6; }
+  .device { padding: 11px; background: #171614; border-radius: 40px; box-shadow: 0 22px 54px rgba(40,34,28,.26); }
+
+  .screen {
+    position: relative; width: 411px; height: 856px; border-radius: 30px; overflow: hidden;
+    background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom)); color: var(--tx1);
+  }
+  /* 主题 tokens —— 取值来自 Color.kt / PikuColorScheme.kt */
+  .screen {
+    --bg-top: #F5F3F0; --bg-bottom: #F0EFED;
+    --tx1: #2C2C2C; --tx2: #A09A92; --tx3: #C5C0B8;
+    --accent: #5F584F; --accent-ink: #FFFFFF;
+    --soft-border: rgba(200,194,184,.35);
+    --glass: #FFFFFF; --glass-border: rgba(200,194,184,.45);
+    --option-bg: #FFFFFF; --option-on: #5F584F; --option-on-ink: #FFFFFF;
+    --sheet-bg: rgba(255,255,255,.98);
+    --input-bg: #F4F2EE; --note-bg: rgba(95,88,79,.08);
+    --mem-bg: rgba(76,175,80,.10); --mem-ink: #4C7F52;
+    --warm: rgba(201,138,45,.28); --pink: rgba(216,168,184,.26); --purple: rgba(154,127,201,.24);
+  }
+  .screen.dark {
+    --bg-top: #1C1A18; --bg-bottom: #232323;
+    --tx1: #E8E4DE; --tx2: #9A948C; --tx3: #5C5852;
+    --accent: #E8E4DE; --accent-ink: #2C2C2C;
+    --soft-border: rgba(255,255,255,.26);
+    --glass: rgba(58,56,52,.9); --glass-border: rgba(255,255,255,.20);
+    --option-bg: rgba(255,255,255,.08); --option-on: #E8E4DE; --option-on-ink: #2C2C2C;
+    --sheet-bg: rgba(38,36,33,.97);
+    --input-bg: rgba(255,255,255,.08); --note-bg: rgba(232,228,222,.08);
+    --mem-bg: rgba(129,199,132,.12); --mem-ink: #9BC79F;
+    --warm: rgba(201,138,45,.18); --pink: rgba(216,168,184,.16); --purple: rgba(154,127,201,.16);
+  }
+  .blob { position: absolute; border-radius: 50%; pointer-events: none; }
+  .blob-w { width: 300px; height: 300px; right: -130px; top: -70px; background: radial-gradient(circle, var(--warm), transparent 70%); }
+  .blob-p { width: 260px; height: 260px; left: -110px; bottom: 140px; background: radial-gradient(circle, var(--pink), transparent 70%); }
+
+  /* ---- 状态栏 / 顶栏 ---- */
+  .status { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--tx1); }
+  .status .r { display: flex; gap: 5px; align-items: center; font-size: 11px; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 18px 12px; }
+  .searchbox { flex: 1; height: 40px; border-radius: 20px; background: var(--glass); border: .5px solid var(--glass-border); display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+  .searchbox svg { width: 16px; height: 16px; color: var(--tx2); flex: none; }
+  .searchbox .q { font-size: 14px; color: var(--tx1); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .searchbox .ph { font-size: 14px; color: var(--tx3); flex: 1; }
+  .searchbox .x { width: 16px; height: 16px; color: var(--tx2); }
+  .top-act { font-size: 13px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+  .icobtn { width: 26px; height: 26px; color: var(--tx2); }
+
+  /* ---- tab 行 ---- */
+  .tabs { margin: 4px 18px 0; display: flex; gap: 20px; border-bottom: .5px solid var(--soft-border); }
+  .tabs .t { font-size: 14px; color: var(--tx2); padding: 0 2px 10px; position: relative; }
+  .tabs .t.on { color: var(--tx1); font-weight: 700; }
+  .tabs .t.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2.5px; border-radius: 2px; background: var(--accent); }
+
+  /* ---- 结果页筛选行 ---- */
+  .chiprow { display: flex; gap: 8px; padding: 12px 18px 8px; overflow: hidden; }
+  .chip { height: 30px; border-radius: 15px; display: flex; align-items: center; gap: 5px; padding: 0 12px; font-size: 12px; white-space: nowrap; flex: none; }
+  .chip.glass { background: var(--glass); border: .5px solid var(--glass-border); color: var(--tx1); }
+  .chip.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .chip .cx { width: 12px; height: 12px; opacity: .8; }
+  .chip .badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+  /* ---- 结果卡片 ---- */
+  .results { padding: 4px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .rcard { height: 148px; border-radius: 12px; position: relative; overflow: hidden; }
+  .rc1 { background: linear-gradient(155deg,#C9B4A6,#B09A8C); }
+  .rc2 { background: linear-gradient(155deg,#AEB8CB,#97A3BC); }
+  .rc3 { background: linear-gradient(155deg,#D3B7C1,#B99CA9); }
+  .rc4 { background: linear-gradient(155deg,#C6C2AE,#ACA896); }
+  .rc5 { background: linear-gradient(155deg,#B4A6C4,#9C8CAC); }
+  .rc6 { background: linear-gradient(155deg,#C4A998,#AB8F80); }
+  .rcard .rt { position: absolute; left: 8px; bottom: 8px; right: 8px; color: #fff; font-size: 11px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rcard .rn { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.45); color: #fff; border-radius: 6px; padding: 2px 6px; font-size: 10px; }
+
+  /* ---- 待机态 ---- */
+  .idle { padding: 12px 20px 0; }
+  .sec-head { display: flex; align-items: center; gap: 7px; margin: 18px 0 11px; }
+  .sec-head svg { width: 15px; height: 15px; color: var(--tx2); }
+  .sec-head .ttl { font-size: 13px; font-weight: 600; color: var(--tx1); flex: 1; }
+  .sec-head .act { font-size: 12px; color: var(--tx2); }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill { height: 28px; border-radius: 14px; background: var(--glass); border: .5px solid var(--glass-border); display: flex; align-items: center; padding: 0 12px; font-size: 12px; color: var(--tx1); white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  .pill.hot { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  .hotgrid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .hotcell { height: 92px; border-radius: 11px; position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 8px; }
+  .h1 { background: linear-gradient(160deg,#C9B4A6,#B09A8C); }
+  .h2 { background: linear-gradient(160deg,#AEB8CB,#97A3BC); }
+  .h3 { background: linear-gradient(160deg,#D3B7C1,#B99CA9); }
+  .h4 { background: linear-gradient(160deg,#C6C2AE,#ACA896); }
+  .h5 { background: linear-gradient(160deg,#B4A6C4,#9C8CAC); }
+  .h6 { background: linear-gradient(160deg,#C4A998,#AB8F80); }
+  .hotcell span { color: #fff; font-size: 11px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hint { font-size: 11px; color: var(--tx2); line-height: 1.7; margin-top: 22px; }
+
+  /* ---- 底部面板 ---- */
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.42); }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    background: var(--sheet-bg); border-radius: 24px 24px 0 0;
+    padding: 8px 20px 26px; max-height: 792px; overflow: hidden;
+    backdrop-filter: blur(18px);
+  }
+  .handle { width: 36px; height: 4px; border-radius: 2px; background: var(--tx2); opacity: .35; margin: 2px auto 12px; }
+  .sheet-title { font-size: 17px; font-weight: 700; color: var(--tx1); }
+  .sheet-head { display: flex; align-items: center; }
+  .sheet-head .reset { margin-left: auto; font-size: 13px; color: var(--tx2); padding: 6px 2px; }
+
+  /* 记忆提示条 */
+  .membar { margin-top: 12px; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: var(--mem-bg); }
+  .membar svg { width: 15px; height: 15px; color: var(--mem-ink); flex: none; }
+  .membar .mt { font-size: 12px; color: var(--mem-ink); flex: 1; font-weight: 500; }
+  .membar .mc { font-size: 12px; color: var(--mem-ink); font-weight: 600; padding: 3px 2px; border-bottom: .5px solid currentColor; }
+
+  .group-label { font-size: 12px; font-weight: 600; color: var(--tx2); margin: 16px 0 9px; letter-spacing: .3px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opt { height: 34px; padding: 0 15px; border-radius: 17px; background: var(--option-bg); border: .5px solid var(--glass-border); display: flex; align-items: center; font-size: 12.5px; color: var(--tx1); white-space: nowrap; }
+  .opt.on { background: var(--option-on); color: var(--option-on-ink); border-color: var(--option-on); font-weight: 600; }
+  .opt.lock { opacity: .45; }
+  .opt .lk { width: 11px; height: 11px; margin-left: 5px; }
+
+  /* 更多折叠行 */
+  .more { margin-top: 18px; padding: 12px 14px; border-radius: 13px; background: var(--note-bg); display: flex; align-items: center; cursor: pointer; }
+  .more .ml { font-size: 13px; font-weight: 600; color: var(--tx1); }
+  .more .ms { font-size: 11px; color: var(--tx2); margin-top: 3px; }
+  .more .arw { margin-left: auto; width: 16px; height: 16px; color: var(--tx2); transition: transform .2s; }
+  .sheet.expanded .more .arw { transform: rotate(180deg); }
+  .advanced { display: none; }
+  .sheet.expanded .advanced { display: block; }
+
+  /* 日期输入 */
+  .note { font-size: 11px; color: var(--tx2); margin-top: 8px; line-height: 1.6; }
+
+  /* 收藏数自定义 */
+  .numrow { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .numrow .ge { font-size: 13px; color: var(--tx2); }
+  .numinput { width: 120px; height: 36px; border-radius: 10px; background: var(--input-bg); border: .5px solid var(--glass-border); display: flex; align-items: center; padding: 0 11px; font-size: 12.5px; color: var(--tx1); }
+
+  /* 开关行 */
+  .toggle-row { display: flex; align-items: center; margin-top: 14px; }
+  .toggle-row .tl { font-size: 13px; color: var(--tx1); flex: 1; }
+  .switch { width: 40px; height: 23px; border-radius: 12px; background: var(--tx3); position: relative; }
+  .switch i { position: absolute; top: 2px; left: 2px; width: 19px; height: 19px; border-radius: 50%; background: #fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .switch.on { background: var(--accent); }
+  .switch.on i { left: 19px; }
+
+  /* 应用按钮 */
+  .apply { margin-top: 20px; height: 46px; border-radius: 23px; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; font-size: 14.5px; font-weight: 700; }
+
+  /* 覆盖注释气泡 */
+  .anno { position: absolute; z-index: 9; background: #2C2C2C; color: #fff; font-size: 10.5px; line-height: 1.5; padding: 7px 10px; border-radius: 9px; max-width: 168px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .anno::after { content: ""; position: absolute; width: 8px; height: 8px; background: #2C2C2C; transform: rotate(45deg); }
+  .anno.b::after { bottom: -4px; left: 20px; }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>搜索筛选重构 · 常用 / 高级折叠 + 搜索记忆</h1>
+  <p>目标：把 14 个选项 + 1 开关全平铺的筛选面板收敛成「常用 / 高级」两段，默认只露出高频项；补上官方有而 Piku 缺的<b>投稿期间档位（含半年/一年）</b>与<b>收藏数区间</b>；加入<b>搜索记忆</b>——面板内「记住筛选」开关（默认关）开启后才保存，下次打开自动恢复（关键词不自动填，避免误搜）。本稿只表达外观与交互状态，不含实现；点击各屏的「更多筛选」「开关」「清除记忆」可预览交互。</p>
+</div>
+
+<div class="spec">
+  <h2>设计说明</h2>
+  <div class="spec-grid">
+    <div>
+      <div class="swatches" id="swatches"></div>
+      <ul style="margin-top:16px">
+        <li><b>常用区</b>放「类型 / 排序 / 隐藏 AI」高频项；对象 / 期间 / 收藏收进「更多筛选」。</li>
+        <li><b>折叠态</b>的副标题列出隐藏项，减少「藏了什么」的疑惑；展开态可再次收起。</li>
+        <li><b>投稿期间</b>改为固定档位：全部 / 今日 / 一周 / 一月 / 半年 / 一年，按 JST 换算起止日期下发。</li>
+        <li><b>收藏数</b>提供快捷档 + 自定义数字；无对应匿名端参数时按登录态隐藏。</li>
+        <li><b>搜索记忆</b>面板顶部「记住筛选」开关（默认关）；开启后应用筛选才保存，恢复时显示「已沿用上次的筛选」与清除入口；关闭即清空。</li>
+        <li><b>结果页筛选入口</b>紧跟换源 chip 常驻可见，生效条件 chip 往后排；条件再多也不会把入口挤出屏幕。</li>
+      </ul>
+    </div>
+    <div>
+      <table>
+        <thead><tr><th>维度</th><th>官方</th><th>本次</th><th>落地方式</th></tr></thead>
+        <tbody>
+          <tr><td>类型 / 排序 / 对象</td><td class="ok">有</td><td class="ok">保留</td><td>常用 + 高级</td></tr>
+          <tr><td>固定期间（日/周/月/半年/年）</td><td class="ok">有</td><td class="ok">补全</td><td>档位换算 JST 起止日期下发</td></tr>
+          <tr><td>收藏数区间</td><td class="ok">有</td><td class="ok">新增</td><td>bookmark_num_min（登录）</td></tr>
+          <tr><td>热门排序（人気順）</td><td class="no">Premium</td><td class="ok">标注</td><td>面板选项带 Premium 角标 + 选中说明；结果 chip 保持简洁</td></tr>
+          <tr><td>AI 只看 / 隐藏</td><td class="ok">有</td><td class="no">仅隐藏</td><td>服务端参数不稳</td></tr>
+          <tr><td>筛选记忆</td><td class="ok">有</td><td class="ok">新增</td><td>开关开启才保存，按源+账号隔离</td></tr>
+        </tbody>
+      </table>
+      <div class="spec-foot">配色变量取自 <code>core/ui/theme/Color.kt</code> 与 <code>PikuColorScheme.kt</code>；尺寸沿用 <code>Layout.kt</code> 圆角/间距惯例。含浅色与深色两种主题预览。</div>
+    </div>
+  </div>
+</div>
+
+<div class="board" id="board"></div>
+
+<script>
+/* ---------- 可复用图标 ---------- */
+const I = {
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  tune: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--sheet-bg)"/><circle cx="16" cy="17" r="2.5" fill="var(--sheet-bg)"/></svg>',
+  hist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
+  tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V4h7z"/><circle cx="7.5" cy="7.5" r="1"/></svg>',
+  fire: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c4 0 7-2.7 7-6.5 0-4-3-5.5-3-9-2 1.5-3 3-3 5-1-1-1.5-2-1.5-3C9 11 5 13 5 17c0 3 3 5 7 5z"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  arw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>',
+  brain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5a3 3 0 0 0-6 0 3 3 0 0 0-2 5 3 3 0 0 0 2 4 3 3 0 0 0 4 3V5zM12 5a3 3 0 0 1 6 0 3 3 0 0 1 2 5 3 3 0 0 1-2 4 3 3 0 0 1-4 3V5z"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+};
+
+/* ---------- 通用片段 ---------- */
+const statusBar = () => `<div class="status"><span>9:41</span><span class="r">▮▮▮ ᴡɪ‑ꜰɪ ▰</span></div>`;
+
+const topBar = (q) => `<div class="topbar">
+  ${q ? '' : '<div class="icobtn">'+I.back+'</div>'}
+  <div class="searchbox">${I.search}<span class="${q?'q':'ph'}">${q||'搜索作品 / 标签 / 用户'}</span>${q?I.x:''}</div>
+  <div class="top-act">${q?'搜索':'取消'}</div>
+</div>`;
+
+const tabs = (on='作品') => `<div class="tabs">${['作品','用户','标签'].map(t=>`<div class="t ${t===on?'on':''}">${t}</div>`).join('')}</div>`;
+
+const results = () => `<div class="results">
+  ${['rc1','rc2','rc3','rc4','rc5','rc6'].map((c,i)=>`<div class="rcard ${c}"><div class="rn">${i%2?'3P':'1P'}</div><div class="rt">${['東方Project · 博麗霊夢','オリジナル作品','艦これ · 艦隊','風景写真','キャラクター习作','落書きまとめ'][i]}</div></div>`).join('')}
+</div>`;
+
+const idle = () => `<div class="idle">
+  <div class="sec-head">${I.tag}<span class="ttl">我的标签</span><span class="act">管理</span></div>
+  <div class="pills"><div class="pill hot">#東方Project</div><div class="pill">#オリジナル</div><div class="pill">#艦これ</div></div>
+  <div class="sec-head">${I.hist}<span class="ttl">最近搜索</span><span class="act">清空</span></div>
+  <div class="pills"><div class="pill">東方project</div><div class="pill">#女の子</div><div class="pill">風景</div><div class="pill">@画师名</div></div>
+  <div class="sec-head">${I.fire}<span class="ttl">热门标签</span></div>
+  <div class="hotgrid">${['h1','h2','h3','h4','h5','h6'].map((c,i)=>`<div class="hotcell ${c}"><span>#${['東方','女の子','オリジナル','風景','艦これ','イラスト'][i]}</span></div>`).join('')}</div>
+  <div class="hint">检索是日语站口径：中文先译日语再搜。筛选条件会自动记住，下次打开面板沿用上次的组合。</div>
+</div>`;
+
+const resultChips = () => `<div class="chiprow">
+  <div class="chip glass">pixiv ›</div>
+  <div class="chip glass">${I.tune} 筛选 <span class="badge">2</span></div>
+  <div class="chip on">插画 ${I.x}</div>
+  <div class="chip on">今月 ${I.x}</div>
+</div>`;
+
+/* ---------- 面板片段 ---------- */
+const membar = () => `<div class="membar" data-membar>${I.brain}<span class="mt">已沿用上次的筛选</span><span class="mc" data-clear>清除记忆</span></div>`;
+
+const group = (label, opts) => `<div class="group-label">${label}</div><div class="opts">${opts.map(o=>`<div class="opt ${o.on?'on':''} ${o.lock?'lock':''}">${o.t}${o.badge?`<span class="lk" style="font-size:9px;opacity:.75;margin-left:5px;padding:1px 5px;border-radius:7px;background:rgba(127,127,127,.18)">${o.badge}</span>`:''}${o.lock?'<span class="lk">'+I.lock+'</span>':''}</div>`).join('')}</div>`;
+
+const commonGroups = () =>
+  group('类型', [{t:'全部'},{t:'插画',on:1},{t:'漫画'},{t:'小说'}]) +
+  group('排序', [{t:'最新',on:1},{t:'最早'},{t:'热门',badge:'Premium'}]) +
+  `<div class="toggle-row"><span class="tl">隐藏 AI 生成作品</span><div class="switch" data-switch><i></i></div></div>`;
+
+const moreRow = (expanded) => `<div class="more" data-more><div><div class="ml">更多筛选</div><div class="ms">检索对象 · 投稿期间 · 收藏数</div></div><span class="arw">${I.arw}</span></div>`;
+
+const advanced = () => `<div class="advanced">
+  ${group('检索对象', [{t:'部分一致',on:1},{t:'完全一致'},{t:'标题说明'}])}
+  ${group('投稿期间', [{t:'全部',on:1},{t:'今日'},{t:'一周'},{t:'一月'},{t:'半年'},{t:'一年'}])}
+  ${group('收藏数', [{t:'不限',on:1},{t:'≥100'},{t:'≥1000'},{t:'≥10000'},{t:'自定义'}])}
+  <div class="numrow"><span class="ge">自定义 ≥</span><div class="numinput">输入收藏数…</div></div>
+  <div class="note">收藏数筛选仅登录态可用（app-api bookmark_num_min），匿名端无对应参数。</div>
+</div>`;
+
+const sheet = (opts={}) => {
+  const o = Object.assign({mem:false, expanded:false}, opts);
+  return `<div class="scrim"></div>
+  <div class="sheet ${o.expanded?'expanded':''}" data-sheet>
+    <div class="handle"></div>
+    <div class="sheet-head"><span class="sheet-title">筛选</span><span class="reset">重置</span></div>
+    <div class="toggle-row" style="margin-top:6px"><span class="tl">记住筛选</span><div class="switch" data-switch><i></i></div></div>
+    ${o.mem?membar():''}
+    ${commonGroups()}
+    ${moreRow()}
+    ${advanced()}
+    <div class="apply">应用筛选</div>
+  </div>`;
+};
+
+/* ---------- 屏幕组装 ---------- */
+const screen = (inner, dark=false) => `<div class="screen ${dark?'dark':''}"><div class="blob blob-w"></div><div class="blob blob-p"></div>${statusBar()}${inner}</div>`;
+
+const screens = [
+  {
+    cap: '① 待机态', sub: '「记住筛选」默认关；开启后只恢复筛选条件，关键词不自动填，避免误搜。',
+    html: screen(topBar('') + idle())
+  },
+  {
+    cap: '② 结果页 + 折叠态面板', sub: '常用区只留「类型 / 排序」；「更多筛选」副标题列出隐藏项。',
+    html: screen(topBar('東方project') + tabs() + resultChips() + results() + sheet({mem:true}))
+  },
+  {
+    cap: '③ 展开态面板', sub: '点「更多筛选」展开，追加对象 / 期间 / 收藏；隐藏 AI 已在首屏。浅色主题。',
+    html: screen(topBar('東方project') + tabs() + resultChips() + results() + sheet({mem:true, expanded:true}))
+  },
+  {
+    cap: '④ 投稿期间档位', sub: '期间提供固定档位：全部 / 今日 / 一周 / 一月 / 半年 / 一年，按 JST 换算起止日期。深色主题。',
+    html: screen(topBar('東方project') + tabs() + resultChips() + results() + sheet({mem:true, expanded:true}), true)
+  },
+  {
+    cap: '⑤ 收藏数 + 搜索记忆', sub: '收藏数快捷档 +「自定义」数字输入，仅登录可用；顶部记忆开关与提示条。浅色主题。',
+    html: screen(topBar('東方project') + tabs() + resultChips() + results() + sheet({mem:true, expanded:true}))
+  },
+  {
+    cap: '⑥ 深色 · 折叠态', sub: '深色主题下的默认折叠态，作用于全部界面而非单个弹层。',
+    html: screen(topBar('東方project') + tabs() + resultChips() + results() + sheet({mem:true}), true)
+  },
+];
+
+document.getElementById('board').innerHTML = screens.map(s=>`<figure><figcaption>${s.cap}<small>${s.sub}</small></figcaption><div class="device">${s.html}</div></figure>`).join('');
+
+/* ---------- 交互预览 ---------- */
+document.addEventListener('click', (e) => {
+  const more = e.target.closest('[data-more]');
+  if (more) { more.closest('[data-sheet]').classList.toggle('expanded'); return; }
+  const sw = e.target.closest('[data-switch]');
+  if (sw) { sw.classList.toggle('on'); return; }
+  const opt = e.target.closest('.opt');
+  if (opt && !opt.classList.contains('lock')) {
+    const siblings = opt.parentElement.querySelectorAll('.opt');
+    siblings.forEach(s=>s.classList.remove('on'));
+    opt.classList.add('on');
+    return;
+  }
+  const clear = e.target.closest('[data-clear]');
+  if (clear) { const bar = clear.closest('[data-membar]'); if(bar) bar.style.display='none'; return; }
+});
+
+
+/* ---------- 色卡 ---------- */
+const swData = [
+  ['#F5F3F0','bg-top','Color.kt'], ['#2C2C2C','text-primary','PikuColors'],
+  ['#A09A92','text-secondary','PikuColors'], ['#5F584F','accent','Color.kt'],
+  ['#FFFFFF','card / glass','Color.kt'], ['#E8E4DE','soft-border','Color.kt'],
+  ['#4CAF50','memory-tint','Color.kt'], ['#1C1A18','dark-bg-top','Color.kt'],
+  ['#E8E4DE','dark-text / accent','Color.kt'],
+];
+document.getElementById('swatches').innerHTML = swData.map(([c,n,src])=>`<div class="sw"><i style="background:${c}"></i><div><b>${n}</b><span>${c} · ${src}</span></div></div>`).join('');
+</script>
+</body>
+</html>

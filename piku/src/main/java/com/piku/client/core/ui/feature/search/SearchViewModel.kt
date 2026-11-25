@@ -18,7 +18,9 @@ import com.piku.client.core.model.WorkKey
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.model.key
 import com.piku.client.core.source.SearchFilterGroupSpec
+import com.piku.client.core.source.SearchFilterRangeSpec
 import com.piku.client.core.source.SearchFilterToggleSpec
+import com.piku.client.core.storage.prefs.SearchFilterMemoryStore
 import com.piku.client.core.source.SourceAuthorOpen
 import com.piku.client.core.source.SourceListLayout
 import com.piku.client.core.source.SourceSearch
@@ -137,6 +139,11 @@ data class SearchUiState(
     /** 检索筛选声明与当前选中值（组 → 选项 id，开关 → "1"） */
     val filterGroups: List<SearchFilterGroupSpec> = emptyList(),
     val filterToggles: List<SearchFilterToggleSpec> = emptyList(),
+    val filterRanges: List<SearchFilterRangeSpec> = emptyList(),
+    val visibleFilterRanges: List<SearchFilterRangeSpec> = emptyList(),
+    val visibleTagFilterRanges: List<SearchFilterRangeSpec> = emptyList(),
+    val usingMemory: Boolean = false,
+    val rememberFilters: Boolean = false,
     /** 按档位收敛后的可见组（小说档藏期间/对象），筛选行与面板都渲染这份 */
     val visibleFilterGroups: List<SearchFilterGroupSpec> = emptyList(),
     /** 标签作品模式可见组：声明组减去 hiddenTagFilterGroups（pixiv 强制完全一致，藏类型/对象） */
@@ -148,6 +155,7 @@ data class SearchUiState(
 class SearchViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val settingsRepository: SettingsRepository,
+    private val searchFilterMemory: SearchFilterMemoryStore,
     private val sourceSearchRegistry: SourceSearchRegistry,
     private val sourceRegistry: SourceRegistry,
     private val sourceAuthRegistry: SourceAuthRegistry,
@@ -205,11 +213,32 @@ class SearchViewModel @Inject constructor(
     /** 换源代数：每次换源自增；load 协程持旧代数返回的结果直接丢弃，防止旧源内容写进新源列表 */
     private var sourceGeneration = 0
 
-    /** 各筛选组的默认选中项；开关默认不选 */
     private fun defaultFilters(plugin: SourceSearch): Map<String, String> = buildMap {
         plugin.filterGroups.forEach { group ->
             group.options.firstOrNull { it.default }?.let { put(group.id, it.id) }
         }
+        plugin.filterRanges.forEach { range ->
+            range.presets.firstOrNull()?.value?.let { put(range.id, it) }
+        }
+    }
+
+    private fun currentAccount(): String? =
+        sourceAuthRegistry.byId(source)?.account?.value?.account?.ifBlank { null }
+
+    private fun initialFilters(plugin: SourceSearch): Triple<Map<String, String>, Boolean, Boolean> {
+        val defaults = defaultFilters(plugin)
+        val memory = searchFilterMemory.read(source, currentAccount()) ?: return Triple(defaults, false, false)
+        val declared = plugin.filterGroups.map { it.id } + plugin.filterToggles.map { it.id } +
+            plugin.filterRanges.map { it.id }
+        val merged = defaults + memory.filterKeys { it in declared }
+        val selected = normalizeFilters(plugin, merged)
+        val using = selected != defaults
+        android.util.Log.d(
+            "PikuDiag",
+            "initialFilters source=${source.name} account=${currentAccount()} defaults=$defaults memory=$memory " +
+                "merged=$merged normalized=$selected dropped=${memory.keys - declared} usingMemory=$using",
+        )
+        return Triple(selected, using, true)
     }
 
     /**
@@ -251,7 +280,8 @@ class SearchViewModel @Inject constructor(
         selected: Map<String, String>,
     ): Map<String, String> {
         val hiddenOptions = plugin.hiddenFilterOptions(isLoggedInForSearch())
-        if (hiddenOptions.isEmpty()) return selected
+        val hiddenRanges = plugin.hiddenFilterRanges(selected, isLoggedInForSearch())
+        if (hiddenOptions.isEmpty() && hiddenRanges.isEmpty()) return selected
         return buildMap {
             putAll(selected)
             hiddenOptions.forEach { (groupId, hidden) ->
@@ -259,7 +289,23 @@ class SearchViewModel @Inject constructor(
                 if (current !in hidden) return@forEach
                 val defaultId = plugin.filterGroups.firstOrNull { it.id == groupId }
                     ?.options?.firstOrNull { it.default }?.id
+                android.util.Log.d(
+                    "PikuDiag",
+                    "normalizeFilters drop hidden option group=$groupId value=$current default=$defaultId " +
+                        "loggedIn=${isLoggedInForSearch()}",
+                )
                 if (defaultId != null) put(groupId, defaultId) else remove(groupId)
+            }
+            hiddenRanges.forEach { rangeId ->
+                val current = selected[rangeId] ?: return@forEach
+                val default = plugin.filterRanges.firstOrNull { it.id == rangeId }
+                    ?.presets?.firstOrNull()?.value
+                android.util.Log.d(
+                    "PikuDiag",
+                    "normalizeFilters drop hidden range=$rangeId value=$current default=$default " +
+                        "loggedIn=${isLoggedInForSearch()}",
+                )
+                if (default != null) put(rangeId, default) else remove(rangeId)
             }
         }
     }
@@ -274,9 +320,14 @@ class SearchViewModel @Inject constructor(
     private fun tagVisibleGroups(plugin: SourceSearch?): List<SearchFilterGroupSpec> =
         plugin?.let { visibleGroupsOf(it, it.hiddenTagFilterGroups()) } ?: emptyList()
 
+    private fun visibleRangesOf(plugin: SourceSearch, selected: Map<String, String>): List<SearchFilterRangeSpec> {
+        val hidden = plugin.hiddenFilterRanges(selected, isLoggedInForSearch())
+        return plugin.filterRanges.filterNot { it.id in hidden }
+    }
+
     private val _uiState = MutableStateFlow(
         searchPlugin?.let { plugin ->
-            val defaults = defaultFilters(plugin)
+            val (selected, usingMemory, hasMemory) = initialFilters(plugin)
             SearchUiState(
                 keyword = keyword,
                 tab = initialTab,
@@ -288,9 +339,14 @@ class SearchViewModel @Inject constructor(
                 listLayout = listLayoutFor(source),
                 filterGroups = plugin.filterGroups,
                 filterToggles = plugin.filterToggles,
-                visibleFilterGroups = worksVisibleGroups(plugin, defaults),
+                filterRanges = plugin.filterRanges,
+                visibleFilterRanges = visibleRangesOf(plugin, selected),
+                visibleTagFilterRanges = visibleRangesOf(plugin, selected),
+                visibleFilterGroups = worksVisibleGroups(plugin, selected),
                 visibleTagFilterGroups = tagVisibleGroups(plugin),
-                selectedFilters = normalizeFilters(plugin, defaults),
+                selectedFilters = selected,
+                usingMemory = usingMemory,
+                rememberFilters = searchFilterMemory.enabled,
             )
         } ?: SearchUiState(
             keyword = keyword,
@@ -382,6 +438,8 @@ class SearchViewModel @Inject constructor(
                         selectedFilters = selected,
                         visibleFilterGroups = worksVisibleGroups(plugin, selected),
                         visibleTagFilterGroups = tagVisibleGroups(plugin),
+                        visibleFilterRanges = visibleRangesOf(plugin, selected),
+                        visibleTagFilterRanges = visibleRangesOf(plugin, selected),
                     )
                 }
                 if (base.isEmpty() && presetTag.isEmpty()) return@collect
@@ -443,7 +501,8 @@ class SearchViewModel @Inject constructor(
         tagWorksPage = 0
         _uiState.update {
             val plugin = searchPlugin
-            val defaults = plugin?.let(::defaultFilters) ?: emptyMap()
+            val (selected, usingMemory, _) = plugin?.let(::initialFilters)
+                ?: Triple(emptyMap<String, String>(), false, false)
             it.copy(
                 source = newSource,
                 pluginActive = plugin != null,
@@ -453,9 +512,13 @@ class SearchViewModel @Inject constructor(
                 listLayout = listLayoutFor(newSource),
                 filterGroups = plugin?.filterGroups ?: emptyList(),
                 filterToggles = plugin?.filterToggles ?: emptyList(),
-                visibleFilterGroups = plugin?.let { p -> worksVisibleGroups(p, defaults) } ?: emptyList(),
+                filterRanges = plugin?.filterRanges ?: emptyList(),
+                visibleFilterRanges = plugin?.let { p -> visibleRangesOf(p, selected) } ?: emptyList(),
+                visibleTagFilterRanges = plugin?.let { p -> visibleRangesOf(p, selected) } ?: emptyList(),
+                visibleFilterGroups = plugin?.let { p -> worksVisibleGroups(p, selected) } ?: emptyList(),
                 visibleTagFilterGroups = tagVisibleGroups(plugin),
-                selectedFilters = plugin?.let { p -> normalizeFilters(p, defaults) } ?: emptyMap(),
+                selectedFilters = selected,
+                usingMemory = usingMemory,
                 suggestions = emptyList(),
                 trending = emptyList(),
                 trendingLoading = true,
@@ -683,14 +746,60 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    /** 应用筛选：记下选中值，作品与选中的标签作品全量重载 */
     fun applyFilters(selected: Map<String, String>) {
         val plugin = searchPlugin ?: return
         val normalized = normalizeFilters(plugin, selected)
+        searchFilterMemory.save(source, currentAccount(), normalized)
         _uiState.update {
             it.copy(
                 selectedFilters = normalized,
                 visibleFilterGroups = worksVisibleGroups(plugin, normalized),
+                visibleFilterRanges = visibleRangesOf(plugin, normalized),
+                visibleTagFilterRanges = visibleRangesOf(plugin, normalized),
+                usingMemory = false,
+            )
+        }
+        if (base.isEmpty()) return
+        worksPage = 0
+        emptyPageStreak = 0
+        loadWorks(append = false)
+        if (_uiState.value.selectedTagName != null) {
+            tagWorksPage = 0
+            loadTagWorks(append = false)
+        }
+    }
+
+    fun setRememberFilters(enabled: Boolean) {
+        searchFilterMemory.setEnabled(enabled)
+        _uiState.update { it.copy(rememberFilters = enabled, usingMemory = false) }
+        if (!enabled) {
+            val plugin = searchPlugin ?: return
+            val defaults = defaultFilters(plugin)
+            val normalized = normalizeFilters(plugin, defaults)
+            _uiState.update {
+                it.copy(
+                    selectedFilters = normalized,
+                    visibleFilterGroups = worksVisibleGroups(plugin, normalized),
+                    visibleFilterRanges = visibleRangesOf(plugin, normalized),
+                    visibleTagFilterRanges = visibleRangesOf(plugin, normalized),
+                )
+            }
+        }
+        android.util.Log.d("PikuDiag", "setRememberFilters enabled=$enabled")
+    }
+
+    fun clearFilterMemory() {
+        val plugin = searchPlugin ?: return
+        searchFilterMemory.clear(source, currentAccount())
+        val defaults = defaultFilters(plugin)
+        val normalized = normalizeFilters(plugin, defaults)
+        _uiState.update {
+            it.copy(
+                selectedFilters = normalized,
+                visibleFilterGroups = worksVisibleGroups(plugin, normalized),
+                visibleFilterRanges = visibleRangesOf(plugin, normalized),
+                visibleTagFilterRanges = visibleRangesOf(plugin, normalized),
+                usingMemory = false,
             )
         }
         if (base.isEmpty()) return
@@ -900,6 +1009,11 @@ class SearchViewModel @Inject constructor(
             val filters = _uiState.value.selectedFilters
             val searchNovel = plugin.filterGroups.any { it.id == SourceSearch.FILTER_KIND } &&
                 filters[SourceSearch.FILTER_KIND] == SourceSearch.KIND_NOVEL
+            android.util.Log.d(
+                "PikuDiag",
+                "search request source=${plugin.sourceId} keyword=$base page=$targetPage novel=$searchNovel " +
+                    "filters=$filters usingMemory=${_uiState.value.usingMemory}",
+            )
             val request = if (searchNovel) {
                 plugin.searchNovels(base, filters, targetPage)
             } else {

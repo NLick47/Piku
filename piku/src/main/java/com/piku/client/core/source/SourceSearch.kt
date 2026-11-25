@@ -37,6 +37,10 @@ interface SourceSearch {
 
     val filterToggles: List<SearchFilterToggleSpec> get() = emptyList()
 
+    val filterRanges: List<SearchFilterRangeSpec> get() = emptyList()
+
+    fun hiddenFilterRanges(selected: Map<String, String>, loggedIn: Boolean): Set<String> = emptySet()
+
     /** 待机态热门标签（带代表作缩略图）；取不到或没声明就给空，外壳隐藏该区 */
     suspend fun trendingTags(): Result<List<SourceTrendingTag>> = Result.success(emptyList())
 
@@ -122,6 +126,8 @@ data class SearchFilterOptionSpec(
     val id: String,
     @StringRes val labelRes: Int,
     val default: Boolean = false,
+    @StringRes val badgeRes: Int? = null,
+    @StringRes val hintRes: Int? = null,
 )
 
 /** 布尔型筛选（隐藏 AI…），外壳渲染成开关行 */
@@ -129,6 +135,32 @@ data class SearchFilterToggleSpec(
     val id: String,
     @StringRes val labelRes: Int,
 )
+
+data class SearchFilterRangeSpec(
+    val id: String,
+    @StringRes val labelRes: Int,
+    val kind: RangeKind,
+    val presets: List<SearchFilterPresetSpec>,
+)
+
+enum class RangeKind { DATE, NUMBER }
+
+data class SearchFilterPresetSpec(
+    val id: String,
+    @StringRes val labelRes: Int,
+    val value: String? = null,
+)
+
+fun encodeRange(from: String, to: String): String = "$from..$to"
+
+fun decodeRange(value: String?): Pair<String, String>? =
+    value?.takeIf { it.contains("..") }?.let {
+        val i = it.indexOf("..")
+        it.substring(0, i) to it.substring(i + 2)
+    }
+
+fun SearchFilterRangeSpec.matchingPreset(value: String?): SearchFilterPresetSpec? =
+    presets.firstOrNull { it.value == value }
 
 /** 待机态热门标签：tag + 译名 + 代表作（带原作宽高，供瀑布流按比例排版） */
 data class SourceTrendingTag(

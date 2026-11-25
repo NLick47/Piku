@@ -11,9 +11,15 @@ import com.piku.client.core.source.SourcePage
 import com.piku.client.core.source.SearchFilterGroupSpec
 import com.piku.client.core.source.SearchFilterOptionSpec
 import com.piku.client.core.source.SearchFilterToggleSpec
+import com.piku.client.core.source.SearchFilterPresetSpec
+import com.piku.client.core.source.SearchFilterRangeSpec
+import com.piku.client.core.source.RangeKind
+import com.piku.client.core.source.encodeRange
+import com.piku.client.core.source.decodeRange
 import com.piku.client.core.source.SourceSuggestion
 import com.piku.client.core.source.SourceSearch
 import com.piku.client.core.source.SourceTrendingTag
+import android.util.Log
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,6 +45,15 @@ class PixivSearchSource @Inject constructor(
 
     override val filterToggles = FILTER_TOGGLES
 
+    override val filterRanges = FILTER_RANGES
+
+    override fun hiddenFilterRanges(selected: Map<String, String>, loggedIn: Boolean): Set<String> = buildSet {
+        if (selected[SourceSearch.FILTER_KIND] == SourceSearch.KIND_NOVEL) {
+            add(RANGE_DATE); add(RANGE_BOOKMARKS)
+        }
+        if (!loggedIn) add(RANGE_BOOKMARKS)
+    }
+
     override suspend fun trendingTags(): Result<List<SourceTrendingTag>> =
         repository.trendingTags()
 
@@ -50,8 +65,7 @@ class PixivSearchSource @Inject constructor(
 
     override fun hiddenFilterGroups(selected: Map<String, String>): Set<String> =
         if (selected[SourceSearch.FILTER_KIND] == SourceSearch.KIND_NOVEL) {
-            // 小说接口不支持按期间过滤，检索对象枚举也与作品不同：藏起来比置灰诚实
-            setOf(GROUP_DURATION, GROUP_TARGET)
+            setOf(GROUP_TARGET)
         } else {
             emptySet()
         }
@@ -70,11 +84,21 @@ class PixivSearchSource @Inject constructor(
         filters: Map<String, String>,
         page: Int,
     ): Result<SourcePage> {
+        val minBookmarks = decodeRange(filters[RANGE_BOOKMARKS])?.first?.toIntOrNull()
+        val parsedDuration = filters[RANGE_DATE]?.takeIf { it != DATE_ALL }
+        Log.d(
+            TAG,
+            "source.searchWorks word=$query page=$page filters=$filters parsedDuration=$parsedDuration " +
+                "minBookmarks=$minBookmarks rawBookmarks=${filters[RANGE_BOOKMARKS]}",
+        )
         return repository.searchWorks(
             word = query,
             searchTarget = filters[GROUP_TARGET]?.ifBlank { null } ?: TARGET_PARTIAL,
             sort = filters[GROUP_SORT]?.ifBlank { null } ?: SORT_NEW,
-            duration = filters[GROUP_DURATION]?.ifBlank { null },
+            duration = parsedDuration,
+            startDate = null,
+            endDate = null,
+            minBookmarks = minBookmarks,
             hideAi = filters[TOGGLE_HIDE_AI] == FILTER_TOGGLE_ON,
             illustType = filters[SourceSearch.FILTER_KIND],
             page = page,
@@ -109,10 +133,14 @@ class PixivSearchSource @Inject constructor(
     override fun userPage(user: FollowUser): SourceAuthorOpen = SourceAuthorOpen.NativeProfile
 
     companion object {
+        const val TAG = "PikuDiag"
+
         const val GROUP_SORT = "sort"
         const val GROUP_TARGET = "target"
-        const val GROUP_DURATION = "duration"
         const val TOGGLE_HIDE_AI = "hide_ai"
+        const val RANGE_DATE = "date_range"
+        const val RANGE_BOOKMARKS = "bookmarks_range"
+        const val GROUP_DURATION = RANGE_DATE
 
         /** app-api sort 枚举 */
         const val SORT_NEW = "date_desc"
@@ -124,11 +152,13 @@ class PixivSearchSource @Inject constructor(
         const val TARGET_EXACT = "exact_match_for_tags"
         const val TARGET_TITLE = "title_and_caption"
 
-        /** app-api duration 枚举；空串 = 全部（不带参数） */
-        const val DURATION_ALL = ""
+        const val DATE_ALL = ""
+        const val DURATION_ALL = DATE_ALL
         const val DURATION_DAY = "within_last_day"
         const val DURATION_WEEK = "within_last_week"
         const val DURATION_MONTH = "within_last_month"
+        const val DURATION_HALF_YEAR = "within_last_half_year"
+        const val DURATION_YEAR = "within_last_year"
 
         /** 声明是纯数据，单独暴露以便不构造本类即可测试与断言 */
         val FILTER_GROUPS = listOf(
@@ -161,7 +191,8 @@ class PixivSearchSource @Inject constructor(
                 options = listOf(
                     SearchFilterOptionSpec(id = SORT_NEW, labelRes = R.string.search_filter_sort_new, default = true),
                     SearchFilterOptionSpec(id = SORT_OLD, labelRes = R.string.search_filter_sort_old),
-                    SearchFilterOptionSpec(id = SORT_POPULAR, labelRes = R.string.search_filter_sort_popular),
+                    SearchFilterOptionSpec(id = SORT_POPULAR, labelRes = R.string.search_filter_sort_popular,
+                        badgeRes = R.string.search_filter_premium_badge, hintRes = R.string.search_filter_premium_hint),
                 ),
             ),
             SearchFilterGroupSpec(
@@ -173,14 +204,32 @@ class PixivSearchSource @Inject constructor(
                     SearchFilterOptionSpec(id = TARGET_TITLE, labelRes = R.string.search_filter_target_title),
                 ),
             ),
-            SearchFilterGroupSpec(
-                id = GROUP_DURATION,
+        )
+
+        val FILTER_RANGES = listOf(
+            SearchFilterRangeSpec(
+                id = RANGE_DATE,
                 labelRes = R.string.search_filter_duration,
-                options = listOf(
-                    SearchFilterOptionSpec(id = DURATION_ALL, labelRes = R.string.search_filter_duration_all, default = true),
-                    SearchFilterOptionSpec(id = DURATION_DAY, labelRes = R.string.search_filter_duration_day),
-                    SearchFilterOptionSpec(id = DURATION_WEEK, labelRes = R.string.search_filter_duration_week),
-                    SearchFilterOptionSpec(id = DURATION_MONTH, labelRes = R.string.search_filter_duration_month),
+                kind = RangeKind.DATE,
+                presets = listOf(
+                    SearchFilterPresetSpec(id = "all", labelRes = R.string.search_filter_duration_all, value = DATE_ALL),
+                    SearchFilterPresetSpec(id = "day", labelRes = R.string.search_filter_duration_day, value = DURATION_DAY),
+                    SearchFilterPresetSpec(id = "week", labelRes = R.string.search_filter_duration_week, value = DURATION_WEEK),
+                    SearchFilterPresetSpec(id = "month", labelRes = R.string.search_filter_duration_month, value = DURATION_MONTH),
+                    SearchFilterPresetSpec(id = "half_year", labelRes = R.string.search_filter_duration_half_year, value = DURATION_HALF_YEAR),
+                    SearchFilterPresetSpec(id = "year", labelRes = R.string.search_filter_duration_year, value = DURATION_YEAR),
+                ),
+            ),
+            SearchFilterRangeSpec(
+                id = RANGE_BOOKMARKS,
+                labelRes = R.string.search_filter_bookmarks,
+                kind = RangeKind.NUMBER,
+                presets = listOf(
+                    SearchFilterPresetSpec(id = "all", labelRes = R.string.search_filter_bookmarks_all, value = ""),
+                    SearchFilterPresetSpec(id = "100", labelRes = R.string.search_filter_bookmarks_100, value = encodeRange("100", "")),
+                    SearchFilterPresetSpec(id = "1000", labelRes = R.string.search_filter_bookmarks_1000, value = encodeRange("1000", "")),
+                    SearchFilterPresetSpec(id = "10000", labelRes = R.string.search_filter_bookmarks_10000, value = encodeRange("10000", "")),
+                    SearchFilterPresetSpec(id = "custom", labelRes = R.string.search_filter_bookmarks_custom_label, value = null),
                 ),
             ),
         )

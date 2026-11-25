@@ -191,12 +191,24 @@ class PixivRepository @Inject constructor(
         searchTarget: String?,
         sort: String?,
         duration: String?,
+        startDate: String?,
+        endDate: String?,
+        minBookmarks: Int?,
         hideAi: Boolean,
         illustType: String?,
         page: Int,
     ): Result<SourcePage> {
         val hdThumb = imageRoute.worthFullImageInline(ImageUpstream.PIXIV)
-        if (pixivAuth.hasSession()) {
+        val range = webDateRange(duration, runtime.now())
+        val from = startDate ?: range?.first
+        val to = endDate ?: range?.second
+        val loggedIn = pixivAuth.hasSession()
+        Log.d(
+            TAG,
+            "repo.searchWorks word=$word loggedIn=$loggedIn duration=$duration startDate=$startDate " +
+                "endDate=$endDate from=$from to=$to minBookmarks=$minBookmarks hideAi=$hideAi",
+        )
+        if (loggedIn) {
             val appResult = apiCall {
                 val signature = endpoints.clientSignature(runtime.now())
                 val response = try {
@@ -206,7 +218,10 @@ class PixivRepository @Inject constructor(
                         word = word,
                         searchTarget = searchTarget,
                         sort = sort,
-                        duration = duration,
+                        duration = null,
+                        startDate = from,
+                        endDate = to,
+                        minBookmarks = minBookmarks,
                         searchAiType = null,
                         offset = page * PixivAppConfig.PAGE_SIZE,
                     )
@@ -230,7 +245,7 @@ class PixivRepository @Inject constructor(
             val error = appResult.exceptionOrNull()
             if (error == null || error !is AppError.LoginRequired) return appResult
         }
-        return webSearchWorks(word, searchTarget, sort, duration, hideAi, illustType, page, hdThumb)
+        return webSearchWorks(word, searchTarget, sort, from, to, hideAi, illustType, page, hdThumb)
     }
 
     /**
@@ -245,7 +260,8 @@ class PixivRepository @Inject constructor(
         word: String,
         searchTarget: String?,
         sort: String?,
-        duration: String?,
+        startDate: String?,
+        endDate: String?,
         hideAi: Boolean,
         illustType: String?,
         page: Int,
@@ -257,7 +273,12 @@ class PixivRepository @Inject constructor(
             else -> WEB_S_MODE_TAG
         }
         val order = if (sort == PixivSearchSource.SORT_OLD) WEB_ORDER_OLD else WEB_ORDER_NEW
-        val range = webDateRange(duration, runtime.now())
+        val range = if (startDate != null || endDate != null) startDate to endDate else null
+        Log.d(
+            TAG,
+            "repo.webSearch word=$word page=$page endpoint=$illustType sMode=$sMode order=$order " +
+                "scd=${range?.first} ecd=${range?.second} aiType=${if (hideAi) WEB_AI_TYPE_EXCLUDE else null}",
+        )
         val response = when (illustType) {
             SourceSearch.KIND_MANGA -> api.searchManga(
                 word = word,
@@ -903,8 +924,6 @@ private const val WEB_ORDER_OLD = "date"
 private const val WEB_AI_TYPE_EXCLUDE = "1"
 
 /**
- * 检索期间 → 网页端投稿日区间（`scd`/`ecd`，yyyy-MM-dd，pixiv 用 JST 口径）。
- * `duration` 参数服务端已忽略（2026-11 实测），区间才是生效的那个。
  */
 internal fun webDateRange(
     duration: String?,
@@ -915,6 +934,8 @@ internal fun webDateRange(
         PixivSearchSource.DURATION_DAY -> 0L
         PixivSearchSource.DURATION_WEEK -> 6L
         PixivSearchSource.DURATION_MONTH -> 29L
+        PixivSearchSource.DURATION_HALF_YEAR -> 182L
+        PixivSearchSource.DURATION_YEAR -> 364L
         else -> return null
     }
     val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()

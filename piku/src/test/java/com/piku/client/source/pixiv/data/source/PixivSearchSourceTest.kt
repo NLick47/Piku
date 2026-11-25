@@ -154,6 +154,9 @@ class PixivSearchSourceTest {
             val searchTarget: String?,
             val sort: String?,
             val duration: String?,
+            val startDate: String?,
+            val endDate: String?,
+            val minBookmarks: Int?,
             val searchAiType: Int?,
             val filter: String,
             val offset: Int?,
@@ -211,12 +214,15 @@ class PixivSearchSourceTest {
             searchTarget: String?,
             sort: String?,
             duration: String?,
+            startDate: String?,
+            endDate: String?,
+            minBookmarks: Int?,
             searchAiType: Int?,
             filter: String,
             offset: Int?,
         ): PixivIllustsResponse {
             searchCalls.add(
-                SearchCall(word, searchTarget, sort, duration, searchAiType, filter, offset),
+                SearchCall(word, searchTarget, sort, duration, startDate, endDate, minBookmarks, searchAiType, filter, offset),
             )
             searchError?.let { throw it }
             return searchResponse
@@ -333,7 +339,7 @@ class PixivSearchSourceTest {
             offset: Int?,
         ): PixivNovelsResponse {
             novelSearchCalls.add(
-                SearchCall(word, null, sort, null, searchAiType, filter, offset),
+                SearchCall(word, null, sort, null, null, null, null, searchAiType, filter, offset),
             )
             novelSearchError?.let { throw it }
             return PixivNovelsResponse()
@@ -517,42 +523,45 @@ class PixivSearchSourceTest {
     @Test
     fun filterGroupsMatchApiEnums() {
         val groups = PixivSearchSource.FILTER_GROUPS
-        assertEquals(listOf("kind", "sort", "target", "duration"), groups.map { it.id })
+        assertEquals(listOf("kind", "sort", "target"), groups.map { it.id })
 
-        // 类型组在小说档要隐藏期间/对象：接口不支持，藏起来比置灰诚实
         val impl = source(FakeAppApi())
         assertEquals(
             emptySet<String>(),
             impl.hiddenFilterGroups(mapOf(SourceSearch.FILTER_KIND to SourceSearch.KIND_ALL)),
         )
         assertEquals(
-            setOf(PixivSearchSource.GROUP_DURATION, PixivSearchSource.GROUP_TARGET),
+            setOf(PixivSearchSource.GROUP_TARGET),
             impl.hiddenFilterGroups(mapOf(SourceSearch.FILTER_KIND to SourceSearch.KIND_NOVEL)),
         )
 
-        val sort = groups.first { it.id == PixivSearchSource.GROUP_SORT }
+        val ranges = PixivSearchSource.FILTER_RANGES
+        assertEquals(listOf("date_range", "bookmarks_range"), ranges.map { it.id })
         assertEquals(
-            listOf("date_desc", "date_asc", "popular_desc"),
-            sort.options.map { it.id },
+            setOf(PixivSearchSource.RANGE_DATE, PixivSearchSource.RANGE_BOOKMARKS),
+            impl.hiddenFilterRanges(mapOf(SourceSearch.FILTER_KIND to SourceSearch.KIND_NOVEL), loggedIn = true),
         )
-        assertEquals("date_desc", sort.options.single { it.default }.id)
+        assertEquals(
+            setOf(PixivSearchSource.RANGE_BOOKMARKS),
+            impl.hiddenFilterRanges(emptyMap(), loggedIn = false),
+        )
+        val date = ranges.first { it.id == PixivSearchSource.RANGE_DATE }
+        assertEquals(
+            listOf("", "within_last_day", "within_last_week", "within_last_month", "within_last_half_year", "within_last_year"),
+            date.presets.map { it.value },
+        )
+        val bookmarks = ranges.first { it.id == PixivSearchSource.RANGE_BOOKMARKS }
+        assertEquals(listOf("", "100..", "1000..", "10000..", null), bookmarks.presets.map { it.value })
 
+        val sort = groups.first { it.id == PixivSearchSource.GROUP_SORT }
+        assertEquals(listOf("date_desc", "date_asc", "popular_desc"), sort.options.map { it.id })
+        assertEquals("date_desc", sort.options.single { it.default }.id)
         val target = groups.first { it.id == PixivSearchSource.GROUP_TARGET }
         assertEquals(
             listOf("partial_match_for_tags", "exact_match_for_tags", "title_and_caption"),
             target.options.map { it.id },
         )
-
-        val duration = groups.first { it.id == PixivSearchSource.GROUP_DURATION }
-        assertEquals(
-            listOf("", "within_last_day", "within_last_week", "within_last_month"),
-            duration.options.map { it.id },
-        )
-
-        // 每组有且只有一个默认项，空串默认项即"不带参数"
-        groups.forEach { group ->
-            assertEquals(1, group.options.count { it.default })
-        }
+        groups.forEach { group -> assertEquals(1, group.options.count { it.default }) }
         assertEquals(listOf("hide_ai"), PixivSearchSource.FILTER_TOGGLES.map { it.id })
     }
 
@@ -625,10 +634,38 @@ class PixivSearchSourceTest {
         val call = appApi.searchCalls.single()
         assertEquals(PixivSearchSource.SORT_POPULAR, call.sort)
         assertEquals(PixivSearchSource.TARGET_TITLE, call.searchTarget)
-        assertEquals(PixivSearchSource.DURATION_WEEK, call.duration)
+        assertNull(call.duration)
+        assertEquals("2023-11-09", call.startDate)
+        assertEquals("2023-11-15", call.endDate)
         // search_ai_type 实测不生效（见 PixivRepository 的说明）：AI 过滤按返回项本地筛，不带该参数
         assertNull(call.searchAiType)
         assertEquals(60, call.offset)
+    }
+
+    @Test
+    fun durationPresetsMapToJstDateBounds() {
+        val now = 1700039400000L // 2023-11-15T06:30:00Z
+        assertEquals(
+            "2022-11-16" to "2023-11-15",
+            webDateRange(PixivSearchSource.DURATION_YEAR, now),
+        )
+        assertEquals(
+            "2023-05-17" to "2023-11-15",
+            webDateRange(PixivSearchSource.DURATION_HALF_YEAR, now),
+        )
+        assertEquals(null, webDateRange(PixivSearchSource.DATE_ALL, now))
+    }
+
+    @Test
+    fun bookmarkRangeMapsToMinBookmarks() = runTest {
+        val appApi = FakeAppApi()
+        val impl = source(appApi, loggedIn = true)
+        impl.searchWorks(
+            "東方",
+            mapOf(PixivSearchSource.RANGE_BOOKMARKS to "1000.."),
+            page = 0,
+        )
+        assertEquals(1000, appApi.searchCalls.single().minBookmarks)
     }
 
     @Test

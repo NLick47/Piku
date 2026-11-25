@@ -271,9 +271,11 @@ fun SearchScreen(
                         // 且插件声明了条件时出现（面板与摘要行都只看可见组，小说档下期间/对象组退场）。
                         // 标签作品模式不渲染筛选行：筛选入口挂在标签头行尾（TagFilterEntryChip，
                         // 角标=非默认条件数），点开的面板按模式取标签档可见组；poipiku 等无声明的源没有入口
-                        val hasFilterSpec = state.visibleFilterGroups.isNotEmpty() || state.filterToggles.isNotEmpty()
+                        val hasFilterSpec = state.visibleFilterGroups.isNotEmpty() ||
+                            state.filterToggles.isNotEmpty() || state.visibleFilterRanges.isNotEmpty()
                         val tagHasFilters = state.pluginActive &&
-                            (state.visibleTagFilterGroups.isNotEmpty() || state.filterToggles.isNotEmpty())
+                            (state.visibleTagFilterGroups.isNotEmpty() || state.filterToggles.isNotEmpty() ||
+                                state.visibleTagFilterRanges.isNotEmpty())
                         val sourceLabel = stringResource(viewModel.sourceLabelRes(state.source))
                         if (!tagWorksMode) {
                             SearchFilterBar(
@@ -281,12 +283,15 @@ fun SearchScreen(
                                 showFilters = state.tab == SearchTab.WORKS && state.pluginActive && hasFilterSpec,
                                 groups = state.visibleFilterGroups,
                                 toggles = state.filterToggles,
+                                ranges = state.visibleFilterRanges,
                                 selected = state.selectedFilters,
                                 onSourceClick = { showSourceSheet = true },
                                 onResetGroup = { groupId ->
                                     val defaultId = state.visibleFilterGroups
                                         .firstOrNull { it.id == groupId }
                                         ?.options?.firstOrNull { it.default }?.id
+                                        ?: state.visibleFilterRanges.firstOrNull { it.id == groupId }
+                                            ?.presets?.firstOrNull()?.value
                                     if (defaultId != null) {
                                         viewModel.applyFilters(state.selectedFilters + (groupId to defaultId))
                                     }
@@ -328,6 +333,7 @@ fun SearchScreen(
                                         TagFilterEntryChip(
                                             groups = state.visibleTagFilterGroups,
                                             toggles = state.filterToggles,
+                                            ranges = state.visibleTagFilterRanges,
                                             selected = state.selectedFilters,
                                             onOpen = { showFilterSheet = true },
                                         )
@@ -364,9 +370,17 @@ fun SearchScreen(
             SearchFilterSheet(
                 groups = if (tagWorksMode) state.visibleTagFilterGroups else state.visibleFilterGroups,
                 toggles = state.filterToggles,
+                ranges = if (tagWorksMode) state.visibleTagFilterRanges else state.visibleFilterRanges,
                 selected = state.selectedFilters,
+                usingMemory = state.usingMemory,
+                rememberFilters = state.rememberFilters,
+                onRememberFiltersChange = { viewModel.setRememberFilters(it) },
                 onApply = { selected ->
                     viewModel.applyFilters(selected)
+                    showFilterSheet = false
+                },
+                onClearMemory = {
+                    viewModel.clearFilterMemory()
                     showFilterSheet = false
                 },
                 onDismiss = { showFilterSheet = false },
