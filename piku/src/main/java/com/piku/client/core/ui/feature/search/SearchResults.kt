@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -32,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
@@ -74,6 +80,7 @@ import com.piku.client.core.ui.common.labelRes
 import com.piku.client.core.ui.common.TextWorkBlurb
 import com.piku.client.core.ui.common.TextWorkCard
 import com.piku.client.core.ui.common.WorkCard
+import com.piku.client.core.ui.common.feedThumbUrl
 import com.piku.client.source.pixiv.ui.novel.NovelWorkCard
 import com.piku.client.core.ui.shell.ProportionalWorkCard
 import com.piku.client.core.ui.theme.PikuColors
@@ -84,6 +91,9 @@ import com.piku.client.core.ui.theme.WorkCardBgDark
 import com.piku.client.core.ui.theme.WorkCardBorderDark
 import com.piku.client.core.ui.theme.WorkCardInfoBgDark
 import com.piku.client.core.ui.theme.WorkCardPlaceholderDark
+import com.piku.client.core.ui.theme.LocalDarkTheme
+import com.piku.client.app.navigation.sharedWorkBounds
+import com.piku.client.app.navigation.workSharedKey
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
@@ -167,6 +177,7 @@ internal fun WorksTabContent(
                     dark = dark,
                     proportional = state.proportional,
                     singleColumn = state.listLayout == SourceListLayout.List,
+                    seamless = state.seamless,
                 )
             }
         }
@@ -316,7 +327,8 @@ internal fun TagsTabContent(
                             onWorkClick = onWorkClick,
                             dark = dark,
                             proportional = state.proportional,
-                    singleColumn = state.listLayout == SourceListLayout.List,
+                            singleColumn = state.listLayout == SourceListLayout.List,
+                            seamless = state.seamless,
                         )
                     }
                 }
@@ -633,6 +645,117 @@ private fun TagCardItem(
 }
 
 @Composable
+private fun SeamlessWorkGrid(
+    works: List<Work>,
+    loadingMore: Boolean,
+    loadMoreErrorRes: Int?,
+    endReached: Boolean,
+    onLoadMore: () -> Unit,
+    onRetryLoadMore: () -> Unit,
+    onWorkClick: (Work) -> Unit,
+    dark: Boolean,
+) {
+    val gridState = rememberLazyGridState()
+    val currentEndReached by rememberUpdatedState(endReached)
+    val currentLoadingMore by rememberUpdatedState(loadingMore)
+    val currentLoadMoreErrorRes by rememberUpdatedState(loadMoreErrorRes)
+    LaunchedEffect(gridState, works.size) {
+        snapshotFlow {
+            val info = gridState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisible >= info.totalItemsCount - 6
+        }
+            .distinctUntilChanged()
+            .collect { nearEnd ->
+                if (nearEnd && !currentEndReached && !currentLoadingMore && currentLoadMoreErrorRes == null) {
+                    onLoadMore()
+                }
+            }
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        state = gridState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
+    ) {
+        items(works, key = { it.key.toString() }) { work ->
+            SeamlessThumbCard(work = work, onClick = onWorkClick)
+        }
+        when {
+            loadMoreErrorRes != null -> item(span = { GridItemSpan(3) }) {
+                SearchLoadMoreError(errorRes = loadMoreErrorRes, onRetry = onRetryLoadMore, dark = dark)
+            }
+            loadingMore -> item(span = { GridItemSpan(3) }) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    LoaderDots(dark = dark)
+                }
+            }
+            endReached -> item(span = { GridItemSpan(3) }) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    Text(text = stringResource(R.string.home_no_more), color = PikuColors.textFaint, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeamlessThumbCard(
+    work: Work,
+    onClick: (Work) -> Unit,
+) {
+    val dark = LocalDarkTheme.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .sharedWorkBounds(workSharedKey(work.authorId, work.id))
+            .clickable { onClick(work) },
+    ) {
+        if (work.thumbnailUrl.isBlank()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Lock,
+                    contentDescription = work.title,
+                    tint = PikuColors.textFaint,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        } else {
+            AsyncImage(
+                model = feedThumbUrl(work.thumbnailUrl),
+                contentDescription = work.title,
+                contentScale = ContentScale.Crop,
+                // 暗色模式下压暗白底缩略图，与标准卡一致，避免网格里出现刺眼的"亮块"
+                colorFilter = PikuColors.tameWhiteFilter,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA)),
+            )
+        }
+        if (work.imageCount > 1) {
+            Text(
+                text = work.imageCount.toString(),
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0x99000000))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun SearchWorkGrid(
     works: List<Work>,
     favoriteIds: Set<WorkKey>,
@@ -648,7 +771,21 @@ private fun SearchWorkGrid(
     proportional: Boolean = false,
     /** 文字源单列 blurb：整行一张，简介/标签有地方放 */
     singleColumn: Boolean = false,
+    seamless: Boolean = false,
 ) {
+    if (seamless) {
+        SeamlessWorkGrid(
+            works = works,
+            loadingMore = loadingMore,
+            loadMoreErrorRes = loadMoreErrorRes,
+            endReached = endReached,
+            onLoadMore = onLoadMore,
+            onRetryLoadMore = onRetryLoadMore,
+            onWorkClick = onWorkClick,
+            dark = dark,
+        )
+        return
+    }
     val gridState = rememberLazyStaggeredGridState()
     val currentEndReached by rememberUpdatedState(endReached)
     val currentLoadingMore by rememberUpdatedState(loadingMore)
