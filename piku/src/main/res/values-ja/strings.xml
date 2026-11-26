@@ -347,6 +347,10 @@
     <string name="search_hint_pixiv">キーワードは半角スペースで区切ると AND 検索になります。「訳」で日本語⇔中国語変換もできます</string>
     <string name="search_hint_ao3">同人・キャラ・カップリングはそのまま検索できます（中国語も可）。タグタブにはサイトの正規タグ名が並び、作品リンクを貼ると直接開きます</string>
     <string name="search_suggest_direct">「%1$s」を検索</string>
+    <string name="search_layout_chip_seamless">シームレス</string>
+    <string name="search_layout_chip_standard">標準</string>
+    <string name="search_layout_seamless">シームレス表示</string>
+    <string name="search_layout_standard">標準グリッド</string>
     <string name="search_filter">フィルタ</string>
     <string name="search_filter_reset">リセット</string>
     <string name="search_filter_apply">適用</string>

@@ -54,6 +54,14 @@ class SearchFilterMemoryStore @Inject constructor(
         Log.d(TAG, "save source=${source.name} account=$account filters=$filters")
     }
 
+    fun getLayout(source: WorkSource): Boolean =
+        prefs.getBoolean(KEY_LAYOUT_PREFIX + source.name, false)
+
+    fun setLayout(source: WorkSource, seamless: Boolean) {
+        prefs.edit().putBoolean(KEY_LAYOUT_PREFIX + source.name, seamless).apply()
+        Log.d(TAG, "setLayout source=${source.name} seamless=$seamless")
+    }
+
     fun clear(source: WorkSource, account: String?) {
         val key = memoryKey(source, account)
         prefs.edit().remove(key).apply()
@@ -68,5 +76,6 @@ class SearchFilterMemoryStore @Inject constructor(
         const val TAG = "PikuDiag"
         const val KEY_ENABLED = "search_filter_memory_enabled"
         const val KEY_PREFIX = "search_filter_memory_"
+        const val KEY_LAYOUT_PREFIX = "search_layout_seamless_"
     }
 }

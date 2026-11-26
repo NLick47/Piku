@@ -144,6 +144,7 @@ data class SearchUiState(
     val visibleTagFilterRanges: List<SearchFilterRangeSpec> = emptyList(),
     val usingMemory: Boolean = false,
     val rememberFilters: Boolean = false,
+    val seamless: Boolean = false,
     /** 按档位收敛后的可见组（小说档藏期间/对象），筛选行与面板都渲染这份 */
     val visibleFilterGroups: List<SearchFilterGroupSpec> = emptyList(),
     /** 标签作品模式可见组：声明组减去 hiddenTagFilterGroups（pixiv 强制完全一致，藏类型/对象） */
@@ -347,6 +348,7 @@ class SearchViewModel @Inject constructor(
                 selectedFilters = selected,
                 usingMemory = usingMemory,
                 rememberFilters = searchFilterMemory.enabled,
+                seamless = searchFilterMemory.getLayout(source),
             )
         } ?: SearchUiState(
             keyword = keyword,
@@ -519,6 +521,7 @@ class SearchViewModel @Inject constructor(
                 visibleTagFilterGroups = tagVisibleGroups(plugin),
                 selectedFilters = selected,
                 usingMemory = usingMemory,
+                seamless = searchFilterMemory.getLayout(newSource),
                 suggestions = emptyList(),
                 trending = emptyList(),
                 trendingLoading = true,
@@ -767,6 +770,12 @@ class SearchViewModel @Inject constructor(
             tagWorksPage = 0
             loadTagWorks(append = false)
         }
+    }
+
+    fun setSeamless(seamless: Boolean) {
+        searchFilterMemory.setLayout(source, seamless)
+        _uiState.update { it.copy(seamless = seamless) }
+        android.util.Log.d("PikuDiag", "setSeamless source=${source.name} seamless=$seamless")
     }
 
     fun setRememberFilters(enabled: Boolean) {

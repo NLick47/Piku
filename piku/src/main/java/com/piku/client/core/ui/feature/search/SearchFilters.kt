@@ -29,6 +29,8 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -114,6 +116,7 @@ internal fun SearchFilterBar(
     onResetGroup: (String) -> Unit,
     onResetToggle: (String) -> Unit,
     onOpenSheet: () -> Unit,
+    layoutToggle: (@Composable () -> Unit)? = null,
 ) {
     LazyRow(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 6.dp),
@@ -135,6 +138,9 @@ internal fun SearchFilterBar(
             item(key = "source") {
                 SourceChip(label = sourceLabel, onClick = onSourceClick)
             }
+        }
+        if (layoutToggle != null) {
+            item(key = "layout_toggle") { layoutToggle() }
         }
     }
 }
@@ -297,6 +303,43 @@ private fun ActiveFilterChip(
                 modifier = Modifier.size(12.dp),
             )
         }
+    }
+}
+
+@Composable
+internal fun LayoutToggleChip(
+    seamless: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (seamless) PikuColors.accent else if (LocalDarkTheme.current) GlassBarBgDark else GlassBarBgLight)
+            .border(
+                BorderStroke(0.5.dp, if (seamless) PikuColors.accent else if (LocalDarkTheme.current) SoftBorderDark else SoftBorderLight),
+                RoundedCornerShape(16.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val contentColor = if (seamless) Color.White else PikuColors.textSecondary
+        Icon(
+            imageVector = if (seamless) Icons.Filled.GridView else Icons.Outlined.GridView,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = stringResource(
+                if (seamless) R.string.search_layout_chip_seamless else R.string.search_layout_chip_standard,
+            ),
+            color = if (seamless) Color.White else PikuColors.textPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }
 

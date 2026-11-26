@@ -347,6 +347,10 @@
     <string name="search_hint_pixiv">多关键词用空格分隔；中文可直接搜索，或点「译」译成日语再搜</string>
     <string name="search_hint_ao3">同人、角色、配对都能直接搜（中文也行）；标签页里是站点的规范标签名，粘贴作品链接可直达</string>
     <string name="search_suggest_direct">搜索「%1$s」</string>
+    <string name="search_layout_chip_seamless">无缝</string>
+    <string name="search_layout_chip_standard">标准</string>
+    <string name="search_layout_seamless">无缝拼贴</string>
+    <string name="search_layout_standard">标准网格</string>
     <string name="search_filter">筛选</string>
     <string name="search_filter_reset">重置</string>
     <string name="search_filter_apply">应用筛选</string>

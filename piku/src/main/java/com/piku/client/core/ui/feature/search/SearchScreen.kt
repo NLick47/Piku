@@ -66,6 +66,7 @@ import com.piku.client.core.model.FollowUser
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.model.Work
 import com.piku.client.core.source.SourceAuthorOpen
+import com.piku.client.core.source.SourceListLayout
 import com.piku.client.core.source.SourceLink
 import com.piku.client.core.ui.common.FeedbackHost
 import com.piku.client.core.ui.common.PikuBackButton
@@ -158,6 +159,7 @@ fun SearchScreen(
             focusRequester.requestFocus()
         }
     }
+
 
     FeedbackHost(channel = viewModel.feedback, snackbarHostState = snackbarHostState)
 
@@ -300,6 +302,14 @@ fun SearchScreen(
                                     viewModel.applyFilters(state.selectedFilters - toggleId)
                                 },
                                 onOpenSheet = { showFilterSheet = true },
+                                layoutToggle = if (state.proportional && state.listLayout != SourceListLayout.List) {
+                                    {
+                                        LayoutToggleChip(
+                                            seamless = state.seamless,
+                                            onClick = { viewModel.setSeamless(!state.seamless) },
+                                        )
+                                    }
+                                } else null,
                             )
                         }
                         when (state.tab) {

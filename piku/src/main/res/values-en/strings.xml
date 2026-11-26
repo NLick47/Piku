@@ -347,6 +347,10 @@
     <string name="search_hint_pixiv">Separate multiple keywords with spaces; search Chinese directly, or tap the translate chip first</string>
     <string name="search_hint_ao3">Fandoms, characters and relationships are all searchable (Chinese works too); the tags tab lists the site\'s canonical tag names, and pasting a work link opens it</string>
     <string name="search_suggest_direct">Search "%1$s"</string>
+    <string name="search_layout_chip_seamless">Seamless</string>
+    <string name="search_layout_chip_standard">Standard</string>
+    <string name="search_layout_seamless">Seamless grid</string>
+    <string name="search_layout_standard">Standard grid</string>
     <string name="search_filter">Filters</string>
     <string name="search_filter_reset">Reset</string>
     <string name="search_filter_apply">Apply</string>
