@@ -432,31 +432,6 @@ private fun DrawerPanel(
                     accent = iconAccent,
                 )
             }
-            // 隐私两行不跟源走：锁的是整个 app。无设备凭据时应用锁不可开
-            val context = LocalContext.current
-            val needCredential = stringResource(R.string.app_lock_need_credential)
-            ToggleRow(
-                icon = Icons.Outlined.ScreenLockPortrait,
-                label = stringResource(R.string.menu_app_lock),
-                checked = appLockEnabled,
-                onToggle = {
-                    if (!appLockEnabled && !AppLockController.isAvailable(context)) {
-                        Toast.makeText(context, needCredential, Toast.LENGTH_SHORT).show()
-                    } else {
-                        onToggleAppLock()
-                    }
-                },
-                dark = dark,
-                accent = iconAccent,
-            )
-            ToggleRow(
-                icon = Icons.Outlined.VisibilityOff,
-                label = stringResource(R.string.menu_incognito),
-                checked = incognitoEnabled,
-                onToggle = onToggleIncognito,
-                dark = dark,
-                accent = iconAccent,
-            )
             DrawerMenuRow(
                 icon = Icons.Outlined.DarkMode,
                 label = stringResource(R.string.menu_theme),
@@ -584,6 +559,31 @@ private fun DrawerPanel(
                             trailing = entry.trailing,
                         )
                     }
+                    // 隐私两行不跟源走：锁的是整个 app。无设备凭据时应用锁不可开
+                    val context = LocalContext.current
+                    val needCredential = stringResource(R.string.app_lock_need_credential)
+                    ToggleRow(
+                        icon = Icons.Outlined.ScreenLockPortrait,
+                        label = stringResource(R.string.menu_app_lock),
+                        checked = appLockEnabled,
+                        onToggle = {
+                            if (!appLockEnabled && !AppLockController.isAvailable(context)) {
+                                Toast.makeText(context, needCredential, Toast.LENGTH_SHORT).show()
+                            } else {
+                                onToggleAppLock()
+                            }
+                        },
+                        dark = dark,
+                        accent = iconAccent,
+                    )
+                    ToggleRow(
+                        icon = Icons.Outlined.VisibilityOff,
+                        label = stringResource(R.string.menu_incognito),
+                        checked = incognitoEnabled,
+                        onToggle = onToggleIncognito,
+                        dark = dark,
+                        accent = iconAccent,
+                    )
                     ToggleRow(
                         icon = Icons.Outlined.PhotoLibrary,
                         label = stringResource(R.string.menu_image_cache),
