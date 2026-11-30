@@ -63,6 +63,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -95,6 +96,8 @@ import com.piku.client.core.ui.common.UserAvatar
 import com.piku.client.core.ui.theme.AccentDark
 import com.piku.client.core.ui.theme.GlassBarBgDark
 import com.piku.client.core.ui.theme.GlassBarBgLight
+import com.piku.client.core.ui.theme.LoginBackgroundDark
+import com.piku.client.core.ui.theme.LoginTextPrimaryDark
 import com.piku.client.core.ui.theme.PikuColors
 import com.piku.client.core.ui.theme.ShadowAmbient
 import com.piku.client.core.ui.theme.ShadowSpot
@@ -1016,6 +1019,19 @@ private fun ToggleRow(
     accent: Color,
 ) {
     val primary = PikuColors.textPrimary
+    val switchColors = if (dark) {
+        SwitchDefaults.colors(
+            checkedThumbColor = LoginBackgroundDark,
+            checkedTrackColor = LoginTextPrimaryDark,
+            checkedIconColor = LoginTextPrimaryDark,
+            checkedBorderColor = Color.Transparent,
+            uncheckedThumbColor = LoginTextPrimaryDark,
+            uncheckedTrackColor = Color(0xFF6B655D),
+            uncheckedBorderColor = Color(0xFF6B655D),
+        )
+    } else {
+        themedSwitchColors(dark)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1050,7 +1066,7 @@ private fun ToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = { onToggle() },
-            colors = themedSwitchColors(dark),
+            colors = switchColors,
         )
     }
 }
