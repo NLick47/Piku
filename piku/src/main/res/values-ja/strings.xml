@@ -163,6 +163,12 @@
     <string name="my_tags_empty">カスタムタグはまだありません</string>
     <string name="my_tags_empty_title">カスタムタグはまだありません</string>
     <string name="my_tags_empty_subtitle">追加すると検索ページのショートカットに表示されます</string>
+    <string name="my_tags_suggestions_label">これらのタグを試す</string>
+    <string-array name="my_tag_suggestions">
+        <item>風景</item>
+        <item>オリジナル</item>
+        <item>日常</item>
+    </string-array>
     <string name="my_tags_count">%1$d 個のタグ</string>
     <string name="my_tags_delete">タグを削除</string>
     <string name="my_tags_manage">タグ管理</string>

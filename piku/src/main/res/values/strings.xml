@@ -163,6 +163,12 @@
     <string name="my_tags_empty">暂无自定义标签，添加一个吧</string>
     <string name="my_tags_empty_title">还没有自定义标签</string>
     <string name="my_tags_empty_subtitle">添加后会作为快捷入口显示在搜索页</string>
+    <string name="my_tags_suggestions_label">试试这些标签</string>
+    <string-array name="my_tag_suggestions">
+        <item>风景</item>
+        <item>原创</item>
+        <item>日常</item>
+    </string-array>
     <string name="my_tags_count">%1$d 个标签</string>
     <string name="my_tags_delete">删除标签</string>
     <string name="my_tags_manage">管理</string>

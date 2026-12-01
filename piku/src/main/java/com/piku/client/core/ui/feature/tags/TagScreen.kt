@@ -46,14 +46,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piku.client.R
 import com.piku.client.core.model.key
 import com.piku.client.core.model.Work
-import com.piku.client.core.ui.common.GlassCard
 import com.piku.client.core.ui.common.LoaderDots
 import com.piku.client.core.ui.common.PikuBackButton
 import com.piku.client.core.ui.common.TextWorkCard
 import com.piku.client.core.ui.common.WorkCard
 import com.piku.client.source.poipiku.ui.home.CustomTagSection
-import com.piku.client.core.ui.theme.ContentCardBgDark
-import com.piku.client.core.ui.theme.ContentCardBgLight
 import com.piku.client.core.ui.theme.GlassHeaderTintDark
 import com.piku.client.core.ui.theme.GlassHeaderTintLight
 import com.piku.client.core.ui.theme.HomeBgBottomDark
@@ -143,36 +140,28 @@ private fun TagListContent(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    GlassCard(
-                        dark = dark,
-                        shape = RoundedCornerShape(20.dp),
-                        // 内容容器用收藏页那档更实的白，半透明玻璃在米灰背景上压不住层次
-                        bgColor = if (dark) ContentCardBgDark else ContentCardBgLight,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 13.dp)) {
-                            CustomTagSection(
-                                tags = state.tags,
-                                onSelect = onTagClick,
-                                onAdd = onAdd,
-                                onRemove = onRemove,
-                                dark = dark,
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        CustomTagSection(
+                            tags = state.tags,
+                            onSelect = onTagClick,
+                            onAdd = onAdd,
+                            onRemove = onRemove,
+                            dark = dark,
+                        )
+                        if (state.tags.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(0.5.dp)
+                                    .background(PikuColors.border),
                             )
-                            if (state.tags.isNotEmpty()) {
-                                Spacer(Modifier.height(12.dp))
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(0.5.dp)
-                                        .background(PikuColors.border),
-                                )
-                                Spacer(Modifier.height(9.dp))
-                                Text(
-                                    text = stringResource(R.string.tags_screen_hint),
-                                    color = PikuColors.textFaint,
-                                    fontSize = 11.sp,
-                                )
-                            }
+                            Spacer(Modifier.height(9.dp))
+                            Text(
+                                text = stringResource(R.string.tags_screen_hint),
+                                color = PikuColors.textSecondary,
+                                fontSize = 11.sp,
+                            )
                         }
                     }
                 }

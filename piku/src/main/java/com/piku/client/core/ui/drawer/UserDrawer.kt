@@ -275,7 +275,7 @@ private fun DrawerPanel(
     sourceDrawer: SourceDrawerPlugin?,
     drawerScope: DrawerScope,
 ) {
-    val faint = PikuColors.textFaint
+    val secondary = PikuColors.textSecondary
     val divider = PikuColors.border
     val iconAccent = PikuColors.accent
 
@@ -360,7 +360,7 @@ private fun DrawerPanel(
             Spacer(Modifier.height(14.dp))
             SectionLabel(
                 text = stringResource(R.string.menu_section_library),
-                color = faint,
+                color = secondary,
             )
             DrawerMenuRow(
                 icon = Icons.Outlined.History,
@@ -414,7 +414,7 @@ private fun DrawerPanel(
             Spacer(Modifier.height(14.dp))
             SectionLabel(
                 text = stringResource(R.string.menu_section_settings),
-                color = faint,
+                color = secondary,
             )
             DrawerMenuRow(
                 icon = Icons.Outlined.SwapHoriz,
@@ -474,7 +474,7 @@ private fun DrawerPanel(
                         }
                         Text(
                             text = "v$currentVersion",
-                            color = faint,
+                            color = secondary,
                             fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -494,7 +494,7 @@ private fun DrawerPanel(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = faint,
+                        tint = secondary,
                         modifier = Modifier
                             .size(16.dp)
                             .graphicsLayer {
@@ -674,6 +674,7 @@ private fun DrawerHeader(
     dark: Boolean,
 ) {
     val faint = PikuColors.textFaint
+    val secondary = PikuColors.textSecondary
     val titleColor = PikuColors.textPrimary
     val ring = if (dark) Color(0x66FFFFFF) else AccentDark.copy(alpha = 0.5f)
 
@@ -794,7 +795,7 @@ private fun DrawerHeader(
                             Spacer(Modifier.size(3.dp))
                             Text(
                                 text = subtitle,
-                                color = faint,
+                                color = secondary,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -837,7 +838,7 @@ private fun DrawerHeader(
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = stringResource(R.string.account_title),
-                    tint = faint,
+                    tint = secondary,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -914,7 +915,7 @@ private fun DrawerMenuRow(
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val primary = PikuColors.textPrimary
-    val faint = PikuColors.textFaint
+    val secondary = PikuColors.textSecondary
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -955,7 +956,7 @@ private fun DrawerMenuRow(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = trailing,
-                color = faint,
+                color = secondary,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -966,7 +967,7 @@ private fun DrawerMenuRow(
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                tint = faint,
+                tint = secondary,
                 modifier = Modifier.size(16.dp),
             )
         }

@@ -163,6 +163,12 @@
     <string name="my_tags_empty">No custom tags yet</string>
     <string name="my_tags_empty_title">No custom tags yet</string>
     <string name="my_tags_empty_subtitle">Tags you add show up as shortcuts on Search</string>
+    <string name="my_tags_suggestions_label">Try these tags</string>
+    <string-array name="my_tag_suggestions">
+        <item>landscape</item>
+        <item>original</item>
+        <item>daily</item>
+    </string-array>
     <string name="my_tags_count">%1$d tags</string>
     <string name="my_tags_delete">Delete tag</string>
     <string name="my_tags_manage">Manage</string>

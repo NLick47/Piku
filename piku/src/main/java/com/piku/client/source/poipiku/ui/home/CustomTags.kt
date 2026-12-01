@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -57,7 +58,7 @@ import com.piku.client.core.ui.theme.PikuColors
 
 /**
  * 自定义标签区块：胶囊输入行 + 标签 chips（点击看投稿、× 删除）。
- * 外层由标签页套一张玻璃卡，这里只管卡内内容。
+ * 外层由标签页留白，这里只管输入与标签内容。
  */
 @Composable
 fun CustomTagSection(
@@ -71,7 +72,7 @@ fun CustomTagSection(
     Column(modifier = modifier.fillMaxWidth()) {
         TagAddPill(onAdd = onAdd, dark = dark)
         if (tags.isEmpty()) {
-            TagEmptyState(dark = dark)
+            TagEmptyState(dark = dark, onAdd = onAdd)
         } else {
             Spacer(Modifier.size(12.dp))
             TagChipFlow(
@@ -263,8 +264,13 @@ private fun CustomTagChip(
 }
 
 /** 空态：图标气泡 + 主副文案，一个标签都没有时替代 chips */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagEmptyState(dark: Boolean) {
+private fun TagEmptyState(
+    dark: Boolean,
+    onAdd: (String) -> Unit,
+) {
+    val suggestions = stringArrayResource(R.array.my_tag_suggestions)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -294,9 +300,44 @@ private fun TagEmptyState(dark: Boolean) {
         Spacer(Modifier.size(4.dp))
         Text(
             text = stringResource(R.string.my_tags_empty_subtitle),
-            color = PikuColors.textFaint,
+            color = PikuColors.textSecondary,
             fontSize = 12.sp,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.size(14.dp))
+        Text(
+            text = stringResource(R.string.my_tags_suggestions_label),
+            color = PikuColors.textSecondary,
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.size(8.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            suggestions.forEach { tag ->
+                SuggestedTagChip(tag = tag, dark = dark, onClick = { onAdd(tag) })
+            }
+        }
     }
+}
+
+@Composable
+private fun SuggestedTagChip(
+    tag: String,
+    dark: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(50)
+    Text(
+        text = "#$tag",
+        color = PikuColors.textPrimary,
+        fontSize = 12.sp,
+        modifier = Modifier
+            .clip(shape)
+            .background(if (dark) InsetSurfaceDark else PikuColors.surfaceSoft)
+            .border(BorderStroke(0.5.dp, PikuColors.border), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 6.dp),
+    )
 }

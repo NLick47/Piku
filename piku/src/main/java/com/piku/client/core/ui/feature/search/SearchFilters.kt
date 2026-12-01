@@ -70,6 +70,7 @@ import com.piku.client.core.ui.common.PikuBottomSheet
 import com.piku.client.core.ui.common.PikuSheetTitle
 import com.piku.client.core.ui.theme.LocalDarkTheme
 import com.piku.client.core.ui.theme.LoginBackgroundDark
+import com.piku.client.core.ui.theme.onAccent
 import com.piku.client.core.ui.theme.PikuColors
 import com.piku.client.core.ui.theme.GlassBarBgDark
 import com.piku.client.core.ui.theme.GlassBarBgLight
@@ -281,7 +282,7 @@ private fun ActiveFilterChip(
     ) {
         Text(
             text = text,
-            color = Color.White,
+            color = onAccent(),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -299,7 +300,7 @@ private fun ActiveFilterChip(
             Icon(
                 imageVector = Icons.Filled.Close,
                 contentDescription = stringResource(R.string.search_clear),
-                tint = Color.White.copy(alpha = 0.85f),
+                tint = onAccent().copy(alpha = 0.7f),
                 modifier = Modifier.size(12.dp),
             )
         }
@@ -323,7 +324,7 @@ internal fun LayoutToggleChip(
             .padding(horizontal = 11.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val contentColor = if (seamless) Color.White else PikuColors.textSecondary
+        val contentColor = if (seamless) onAccent() else PikuColors.textSecondary
         Icon(
             imageVector = if (seamless) Icons.Filled.GridView else Icons.Outlined.GridView,
             contentDescription = null,
@@ -335,7 +336,7 @@ internal fun LayoutToggleChip(
             text = stringResource(
                 if (seamless) R.string.search_layout_chip_seamless else R.string.search_layout_chip_standard,
             ),
-            color = if (seamless) Color.White else PikuColors.textPrimary,
+            color = if (seamless) onAccent() else PikuColors.textPrimary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -381,7 +382,7 @@ private fun FilterOpenChip(
             ) {
                 Text(
                     text = count.toString(),
-                    color = Color.White,
+                    color = onAccent(),
                     fontSize = 10.sp,
                     lineHeight = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -724,7 +725,7 @@ private fun ApplyButton(onClick: () -> Unit) {
     ) {
         Text(
             text = stringResource(R.string.search_filter_apply),
-            color = Color.White,
+            color = onAccent(),
             fontSize = 14.5.sp,
             fontWeight = FontWeight.SemiBold,
         )
