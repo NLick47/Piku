@@ -16,6 +16,8 @@ object Ao3WorkParser {
     /** 章节容器：`<div class="chapter" id="chapter-3">`（全文页每章一个） */
     private val CHAPTER_CONTAINER = Regex("""<div[^>]*class="chapter"[^>]*id="chapter-\d+"[^>]*>""")
 
+    private val CHAPTERS_ROOT = Regex("""<div[^>]*\bid="chapters"[^>]*>(.*)""", RegexOption.DOT_MATCHES_ALL)
+
     /** 章标题：容器内 preface 的 `h3.title`（形如 `<a href="...">Chapter 1</a>: 名字`） */
     private val CHAPTER_TITLE = Regex("""<h3[^>]*class="title"[^>]*>(.*?)</h3>""", RegexOption.DOT_MATCHES_ALL)
 
@@ -167,7 +169,8 @@ object Ao3WorkParser {
                 Ao3Chapter(title = title, text = chapterBody(block))
             }.filter { it.text.isNotBlank() }
         }
-        return listOf(Ao3Chapter(title = "", text = chapterBody(html)))
+        val body = CHAPTERS_ROOT.find(html)?.groupValues?.get(1).orEmpty()
+        return listOf(Ao3Chapter(title = "", text = chapterBody(body)))
             .filter { it.text.isNotBlank() }
     }
 
