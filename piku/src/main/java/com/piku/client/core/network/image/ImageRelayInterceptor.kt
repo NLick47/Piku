@@ -125,7 +125,7 @@ class ImageRelayInterceptor(
                 is RelayOutcome.Answered -> return outcome.response
                 is RelayOutcome.Rejected -> {
                     if (!hasRoomFor(ctx, ImageCallBudget.directWorstMs)) return outcome.response
-                    ctx.offer(outcome.response)
+                    ctx.offer(detached(outcome.response))
                     return direct(chain, request, ctx, cause = null)
                 }
                 // 取消不是中继的错，仍按直连把话接完；下游会在已取消的 call 上立刻收场
@@ -194,6 +194,15 @@ class ImageRelayInterceptor(
         }
         return response.newBuilder()
             .body(counting.buffer().asResponseBody(body.contentType(), body.contentLength()))
+            .build()
+    }
+
+    private fun detached(response: Response): Response {
+        val body = response.body ?: return response
+        val buffer = Buffer()
+        body.source().use { it.readAll(buffer) }
+        return response.newBuilder()
+            .body(buffer.asResponseBody(body.contentType(), buffer.size))
             .build()
     }
 
