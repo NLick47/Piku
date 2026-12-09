@@ -1,8 +1,12 @@
 package com.piku.client
 
+import android.app.ActivityManager
 import android.app.Application
+import android.content.ComponentCallbacks2
+import android.content.Context
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import coil3.annotation.DelicateCoilApi
 import coil3.disk.DiskCache
 import coil3.disk.directory
@@ -34,8 +38,25 @@ import javax.inject.Named
 
 internal const val IMAGE_CACHE_DIR = "image_cache"
 
+private fun imageMemoryCacheBytes(context: Context): Long {
+    val memoryClassMb = context.getSystemService(ActivityManager::class.java)?.memoryClass ?: 256
+    val targetMb = (memoryClassMb * 0.35).toInt().coerceIn(64, 192)
+    return targetMb.toLong() * 1024L * 1024L
+}
+
 @HiltAndroidApp
 class PoipikuApplication : Application() {
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        when (level) {
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
+            ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
+            ComponentCallbacks2.TRIM_MEMORY_MODERATE,
+            ComponentCallbacks2.TRIM_MEMORY_COMPLETE,
+            -> SingletonImageLoader.get(this).memoryCache?.clear()
+        }
+    }
 
     @OptIn(DelicateCoilApi::class)
     override fun onCreate() {
@@ -78,6 +99,11 @@ class PoipikuApplication : Application() {
                 .allowHardware(false)
                 .precision(Precision.INEXACT)
                 .crossfade(200)
+                .memoryCache {
+                    MemoryCache.Builder()
+                        .maxSizeBytes(imageMemoryCacheBytes(this))
+                        .build()
+                }
                 .diskCache(entryPoint.imageDiskCache())
                 .build()
         }
