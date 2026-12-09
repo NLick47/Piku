@@ -999,7 +999,7 @@ internal fun pixivRelatedThumb(url: String): String {
     if (!url.startsWith("https://i.pximg.net/c/")) return url
     if (!url.contains("/img-master/") || !url.endsWith("_master1200.jpg")) return url
     val path = url.removePrefix("https://i.pximg.net/c/").substringAfter('/')
-    return "https://i.pximg.net/c/250x250_80_a2_g5/" +
+    return "https://i.pximg.net/c/250x250_80_a2/" +
         path.removeSuffix("_master1200.jpg") + "_square1200.jpg"
 }
 
@@ -1055,11 +1055,7 @@ private fun PixivAppIllust.matchesKind(kind: String?): Boolean = when (kind) {
 
 internal fun PixivAppIllust.toWork(hdThumb: Boolean = true): Work? {
     val illustId = illustId
-    val thumb = if (hdThumb) {
-        imageUrls.large.ifBlank { imageUrls.medium }.ifBlank { imageUrls.squareMedium }
-    } else {
-        imageUrls.medium.ifBlank { imageUrls.squareMedium }.ifBlank { imageUrls.large }
-    }
+    val thumb = imageUrls.medium.ifBlank { imageUrls.squareMedium }.ifBlank { imageUrls.large }
     if (illustId <= 0 || thumb.isBlank()) return null
     return Work(
         id = illustId,

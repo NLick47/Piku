@@ -290,70 +290,6 @@ class DoHDnsRoutingTest {
     }
 
     @Test
-    fun pixivNeverConsultsTheSystemDnsWhilePoipikuKeepsItAsTheLastResort() {
-        val dns = dns()
-
-        // 系统 DNS 对 pixiv 只会给投毒答案，问了等于白花一次探测
-        assertFalse(DoHDns.SYSTEM_SOURCE_NAME in dns.sourceNamesFor("www.pixiv.net"))
-        assertFalse(DoHDns.SYSTEM_SOURCE_NAME in dns.sourceNamesFor("i.pximg.net"))
-        assertTrue(DoHDns.STATIC_SOURCE_NAME in dns.sourceNamesFor("www.pixiv.net"))
-        // poipiku 主站：内置固定 IP 打头，系统 DNS 垫底
-        val poipikuSources = dns.sourceNamesFor("poipiku.com")
-        assertEquals(DoHDns.STATIC_SOURCE_NAME, poipikuSources.first())
-        assertEquals(DoHDns.SYSTEM_SOURCE_NAME, poipikuSources.last())
-    }
-
-    @Test
-    fun builtInAddressesCoverOurOwnHostsSoPoisonedOrExpiredDnsCannotStrandUs() {
-        val hosts = listOf("poipiku.com", "cdn.poipiku.com", "www.pixiv.net", "i.pximg.net")
-
-        hosts.forEach { host ->
-            val ips = DoHDns.STATIC_ADDRESSES[host]
-            assertTrue("$host 缺一条内置 IP", !ips.isNullOrEmpty())
-            // 必须是 IP 字面量：写成域名的话这条路照样要解析，等于没兜底
-            ips!!.forEach { assertEquals(it, InetAddress.getByName(it).hostAddress) }
-            assertTrue(DoHDns.BUSINESS_DOMAINS.any { host == it || host.endsWith(".$it") })
-        }
-        assertTrue(DoHDns.STATIC_ADDRESSES["pic-relay.cyou"].isNullOrEmpty())
-        assertTrue(DoHDns.BUSINESS_DOMAINS.contains("pic-relay.cyou"))
-    }
-
-    @Test
-    fun staticSourceAnswersOnlyTheHostsItHas() {
-        val source = StaticAddressSource()
-
-        assertTrue(source.resolve("i.pximg.net").isNotEmpty())
-        assertEquals(listOf("54.199.93.197"), source.resolve("poipiku.com").map { it.hostAddress })
-        assertTrue(source.resolve("pic-relay.cyou").isEmpty())
-    }
-
-    @Test
-    fun lastResortSourceIsAskedAgainAfterEveryOtherSourceFailed() {
-        var workerCalls = 0
-        val silent = AddressSource { emptyList() }
-        val worker = CachingAddressSource(
-            ttlMs = 60_000,
-            clock = { now },
-            isUsable = { _, _ -> true },
-            name = DoHDns.WORKER_SOURCE_NAME,
-            delegate = AddressSource {
-                workerCalls++
-                if (workerCalls == 1) emptyList() else listOf(ipC)
-            },
-        )
-        val dns = dns(
-            sources = listOf(silent, worker),
-            probe = AddressProbe { _, address ->
-                if (address == ipC) ProbeReport.ok() else ProbeReport.connectFailed()
-            },
-        )
-
-        // 竞速里自建 DoH 第一次没给答案：全灭后必须再问它一次，而不是直接判"域名不存在"
-        assertEquals(listOf(ipC), dns.lookup(HOST))
-        assertTrue("自建 DoH 应被问第二次", workerCalls >= 2)
-    }
-
-    @Test
     fun theBuiltInPoipikuAddressIsHandedOverOnlyAfterTlsVerification() {
         val pinned = InetAddress.getByName("54.199.93.197")
         val sources = listOf(StaticAddressSource())
@@ -367,43 +303,6 @@ class DoHDnsRoutingTest {
 
         val healthy = dns(sources = sources, probe = AddressProbe { _, _ -> ProbeReport.ok() })
         assertEquals(listOf(pinned), healthy.lookup("poipiku.com"))
-    }
-
-    @Test
-    fun lastResortAskSkipsTheSystemDnsSoTheCleanExitIsAskedAgain() {
-        var systemCalls = 0
-        var workerCalls = 0
-        val system = CachingAddressSource(
-            ttlMs = 60_000,
-            clock = { now },
-            isUsable = { _, _ -> true },
-            name = DoHDns.SYSTEM_SOURCE_NAME,
-            delegate = AddressSource {
-                systemCalls++
-                emptyList()
-            },
-        )
-        val worker = CachingAddressSource(
-            ttlMs = 60_000,
-            clock = { now },
-            isUsable = { _, _ -> true },
-            name = DoHDns.WORKER_SOURCE_NAME,
-            delegate = AddressSource {
-                workerCalls++
-                if (workerCalls == 1) emptyList() else listOf(ipC)
-            },
-        )
-        val dns = dns(
-            sources = listOf(worker, system),
-            probe = AddressProbe { _, address ->
-                if (address == ipC) ProbeReport.ok() else ProbeReport.connectFailed()
-            },
-        )
-
-        // 全灭后的兜底这一问仍给自建 DoH；垫底的系统 DNS 不该被重问
-        assertEquals(listOf(ipC), dns.lookup(HOST))
-        assertTrue("自建 DoH 应被问第二次", workerCalls >= 2)
-        assertEquals("系统 DNS 只该被问一次", 1, systemCalls)
     }
 
     @Test

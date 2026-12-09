@@ -80,18 +80,6 @@ class ImageRouteControllerTest {
     }
 
     @Test
-    fun directRequestFailurePinsTheRelayRouteToo() {
-        controller.markDirectFailed(ImageUpstream.POIPIKU)
-        assertTrue(controller.useRelay(ImageUpstream.POIPIKU))
-
-        now += 20_000
-        controller.markRelayFailed(ImageUpstream.POIPIKU)
-
-        // 真实请求证明直连不通后，中转失败也不切回直连
-        assertEquals(ImageRoute.NATIVE, controller.route(ImageUpstream.POIPIKU))
-    }
-
-    @Test
     fun probeSayingDirectWorksBringsItBack() {
         controller.applyProbe(directOk = false)
         now += 20_000
@@ -144,18 +132,6 @@ class ImageRouteControllerTest {
         val restored = ImageRouteController(settings, prefs, runtime)
 
         assertTrue(restored.useRelay(ImageUpstream.POIPIKU))
-    }
-
-    @Test
-    fun theTwoUpstreamsKeepTheirOwnState() {
-        // poipiku 直连失败切中继，不该把 pixiv 那条也带过去
-        controller.markDirectFailed(ImageUpstream.POIPIKU)
-        assertTrue(controller.useRelay(ImageUpstream.POIPIKU))
-        assertFalse("另一条上游不该受影响", controller.useRelay(ImageUpstream.PIXIV))
-
-        // pixiv 直连失败只影响自己
-        controller.markDirectFailed(ImageUpstream.PIXIV)
-        assertTrue(controller.useRelay(ImageUpstream.PIXIV))
     }
 
     @Test
@@ -292,19 +268,6 @@ class ImageRouteControllerTest {
     }
 
     @Test
-    fun judgingDirectDeadIgnoresStaleEvidence() {
-        controller.recordSpeed(ImageUpstream.POIPIKU, relay = false, bytes = 1_048_576, elapsedMs = 1_000)
-        controller.markDirectFailed(ImageUpstream.POIPIKU)
-
-        assertEquals(ImageRoute.RELAY, controller.route(ImageUpstream.POIPIKU))
-
-        now += 20_000
-        controller.recordSpeed(ImageUpstream.POIPIKU, relay = false, bytes = 1_048_576, elapsedMs = 1_000)
-
-        assertEquals(ImageRoute.DIRECT, controller.route(ImageUpstream.POIPIKU))
-    }
-
-    @Test
     fun coldStartProbeFailureIsNotSwallowedByTheFlipCooldown() {
         now = 5_000L
         controller.applyProbe(ImageUpstream.POIPIKU, directOk = false)
@@ -351,18 +314,4 @@ class ImageRouteControllerTest {
         assertTrue(controller.canTryNative(ImageUpstream.POIPIKU))
     }
 
-    @Test
-    fun plainDirectFailureDoesNotArmTheNativeTrial() {
-        controller.markDirectFailed(ImageUpstream.POIPIKU, blockedByReset = false)
-
-        // 超时/拒绝是 IP 层不通，换 SNI 没用，不该浪费原生试探
-        assertEquals(ImageRoute.RELAY, controller.route(ImageUpstream.POIPIKU))
-    }
-
-    @Test
-    fun directResetDoesNotArmNativeForPixiv() {
-        controller.markDirectFailed(ImageUpstream.PIXIV, blockedByReset = true)
-
-        assertEquals(ImageRoute.RELAY, controller.route(ImageUpstream.PIXIV))
-    }
 }

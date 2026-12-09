@@ -55,6 +55,9 @@ class ImageRouteController(
         @Volatile
         var nativeBlockUntil: Long = 0L
 
+        @Volatile
+        var relayNativeBlockUntil: Long = 0L
+
         /** 原生线路世代：迟到的失败不能覆盖之后建立的成功 */
         val nativeEpoch = AtomicLong(0L)
 
@@ -113,6 +116,17 @@ class ImageRouteController(
     fun canTryNative(upstream: ImageUpstream): Boolean =
         runtime.monotonicNow() >= stateOf(upstream).nativeBlockUntil
 
+    fun canTryRelayNative(upstream: ImageUpstream): Boolean =
+        runtime.monotonicNow() >= stateOf(upstream).relayNativeBlockUntil
+
+    fun markRelayNativeSucceeded(upstream: ImageUpstream) {
+        stateOf(upstream).relayNativeBlockUntil = 0L
+    }
+
+    fun markRelayNativeFailed(upstream: ImageUpstream) {
+        stateOf(upstream).relayNativeBlockUntil = runtime.monotonicNow() + NATIVE_BLOCK_MS
+    }
+
     fun nativeEpoch(upstream: ImageUpstream): Long = stateOf(upstream).nativeEpoch.get()
 
     /**
@@ -152,7 +166,14 @@ class ImageRouteController(
 
     /** 每次取图完成后报一次实测：字节数 + 耗时，用来算这条路的速率 */
     fun recordSpeed(upstream: ImageUpstream, relay: Boolean, bytes: Long, elapsedMs: Long) {
-        stateOf(upstream).speed.record(relay, bytes, elapsedMs)
+        val state = stateOf(upstream)
+        state.speed.record(relay, bytes, elapsedMs)
+        val freshDirectRate = if (!relay && state.directDown)
+            state.speed.rate(relay = false, since = state.directDownAt)
+        else null
+        if (freshDirectRate != null && freshDirectRate >= RouteSpeed.FAST_ENOUGH_BYTES_PER_SEC) {
+            state.nativeUntil = 0L
+        }
     }
 
     fun worthFullImageInline(upstream: ImageUpstream): Boolean {
@@ -189,6 +210,7 @@ class ImageRouteController(
         val state = stateOf(upstream)
         state.nativeUntil = 0L
         state.nativeBlockUntil = 0L
+        state.relayNativeBlockUntil = 0L
         state.nativeEpoch.incrementAndGet()
         ifAuto {
             if (!directOk) {
@@ -209,7 +231,6 @@ class ImageRouteController(
         state.directDown = true
         state.directDownAt = runtime.monotonicNow()
         setRelay(upstream, true, if (blockedByReset) "直连被重置" else "直连请求失败")
-        // RST 证明 IP 可达、只是明文 SNI 被看破：带点 SNI 的原生通道正对症，先按试探处理一段
         if (blockedByReset && upstream.nativeCapable && canTryNative(upstream)) {
             state.nativeUntil = maxOf(state.nativeUntil, runtime.monotonicNow() + NATIVE_TRIAL_MS)
             state.lastDecision = Decision(
@@ -276,7 +297,10 @@ class ImageRouteController(
         }
         state.relay = relay
         state.lastFlipAt = now
-        prefs.edit().putBoolean(keyOf(upstream), relay).apply()
+        prefs.edit()
+            .putBoolean(keyOf(upstream), relay)
+            .putLong(keyOf(upstream) + KEY_STAMP_SUFFIX, runtime.now())
+            .apply()
         state.lastDecision = Decision(kindOf(relay), reason, runtime.now(), applied = true)
     }
 
@@ -287,9 +311,11 @@ class ImageRouteController(
      * 直连真的失败（大图撞超时）才切中继，并把结论持久化，下次进来直接用中继；
      * 想再验证直连可以走诊断页的重新探测。
      */
-    private fun persistedRelay(upstream: ImageUpstream): Boolean = when (upstream) {
-        ImageUpstream.PIXIV -> prefs.getBoolean(KEY_AUTO_RELAY_PIXIV, false)
-        ImageUpstream.POIPIKU -> prefs.getBoolean(KEY_AUTO_RELAY, false)
+    private fun persistedRelay(upstream: ImageUpstream): Boolean {
+        val key = keyOf(upstream)
+        val stampedAt = prefs.getLong(key + KEY_STAMP_SUFFIX, 0L)
+        if (runtime.now() - stampedAt > PERSIST_TTL_MS) return false
+        return prefs.getBoolean(key, false)
     }
 
     private fun keyOf(upstream: ImageUpstream): String = when (upstream) {
@@ -301,6 +327,8 @@ class ImageRouteController(
         const val KEY_AUTO_RELAY = "image_route_auto_relay"
         const val KEY_AUTO_RELAY_PIXIV = "image_route_auto_relay_pixiv"
         const val FLIP_COOLDOWN_MS = 20_000L
+        const val KEY_STAMP_SUFFIX = "_at"
+        const val PERSIST_TTL_MS = 6 * 60 * 60_000L
 
         /** 原生通道成功后的粘性时长：期间不再为每张图重试两条已知不通的线路 */
         const val NATIVE_TTL_MS = 120_000L

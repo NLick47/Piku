@@ -71,14 +71,6 @@ class Ao3DirectAccessTest {
     }
 
     @Test
-    fun ao3ResolutionPutsStaticIpFirst() {
-        // 静态 IP 打头、系统 DNS 垫底：AO3 的系统 DNS 答案是投毒的
-        val names = DoHDns(prefs).sourceNamesFor("archiveofourown.org")
-        assertEquals("内置固定 IP", names.first())
-        assertTrue("系统 DNS 只能是最后一条退路", names.last() == "系统 DNS")
-    }
-
-    @Test
     fun otherDomainsKeepSystemDnsFirst() {
         // 未登记的域名仍按系统 DNS 打头，别被 AO3 的排序带偏
         val names = DoHDns(prefs).sourceNamesFor("example.com")

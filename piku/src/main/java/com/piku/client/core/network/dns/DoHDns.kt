@@ -71,39 +71,24 @@ class DoHDns internal constructor(
         }
     }
     private val alidnsSource by lazy {
-        dohSource("alidns", "https://dns.alidns.com/dns-query", listOf("223.5.5.5", "2400:3200::1"))
-    }
-    private val cloudflareSource by lazy {
-        dohSource("cloudflare", "https://cloudflare-dns.com/dns-query", listOf("1.1.1.1", "2606:4700:4700::1111"))
+        dohSource(ALIDNS_SOURCE_NAME, ALIDNS_DOH_URL, ALIDNS_BOOTSTRAP_IPS)
     }
 
-    /** 自建 DoH（CF→CF 的 cloudflare-dns.com）：名单末尾，也是竞速全灭后的最后一问 */
-    private val workerSource by lazy {
-        dohSource(WORKER_SOURCE_NAME, WORKER_DOH_URL, PIKU_RELAY_ADDRESSES)
+    private val pikuDohSource by lazy {
+        dohSource(PIKU_DOH_SOURCE_NAME, PIKU_DOH_URL, PIKU_DOH_BOOTSTRAP_IPS)
     }
 
-
-    private val workerDoh by lazy {
-        DohSource(WORKER_DOH_URL, PIKU_RELAY_ADDRESSES.map { InetAddress.getByName(it) })
-    }
-
-    /**
-     * 竞速来源按域名分四套：pixiv 不走系统 DNS（投毒答案对它没有价值，只多花一次探测）；
-     * poipiku 主站内置固定 IP 打头、系统 DNS 只当最后一条退路；AO3 同 poipiku（系统 DNS
-     * 对它是投毒的 Facebook 段 IP）；其余域名保持系统 DNS 打头。
-     * 单测用假来源整体覆盖。
-     */
     private val pixivSources: List<AddressSource> by lazy {
-        listOf(staticSource, cloudflareSource, workerSource)
+        listOf(staticSource)
     }
     private val poipikuSources: List<AddressSource> by lazy {
-        listOf(staticSource, alidnsSource, cloudflareSource, workerSource, systemSource)
+        listOf(staticSource, systemSource, alidnsSource)
     }
     private val ao3Sources: List<AddressSource> by lazy {
-        listOf(staticSource, alidnsSource, cloudflareSource, workerSource, systemSource)
+        listOf(staticSource, systemSource, pikuDohSource)
     }
     private val otherSources: List<AddressSource> by lazy {
-        listOf(systemSource, alidnsSource, cloudflareSource, workerSource)
+        listOf(systemSource, alidnsSource)
     }
 
     internal fun sourcesFor(hostname: String): List<AddressSource> =
@@ -113,23 +98,11 @@ class DoHDns internal constructor(
         isPixivDomain(hostname) -> pixivSources
         hostname == POIPIKU_MAIN_HOST -> poipikuSources
         hostname == AO3_MAIN_HOST -> ao3Sources
+        hostname == RELAY_HOST -> poipikuSources
         else -> otherSources
     }
 
     internal fun sourceNamesFor(hostname: String): List<String> = sourcesFor(hostname).map { sourceName(it) }
-
-    private val workerResolved = ConcurrentHashMap<String, Pair<Long, List<String>>>()
-
-    fun workerResolve(hostname: String): List<String> {
-        workerResolved[hostname]?.let { (at, ips) ->
-            if (clock() - at < WORKER_RESOLVE_TTL_MS && ips.isNotEmpty()) return ips
-        }
-        val ips = runCatching { workerDoh.client.lookup(hostname) }
-            .getOrDefault(emptyList())
-            .mapNotNull { it.hostAddress }
-        if (ips.isNotEmpty()) workerResolved[hostname] = clock() to ips
-        return ips
-    }
 
     private val winners = ConcurrentHashMap<String, WinnerEntry>()
     private val inflight = ConcurrentHashMap<String, CompletableFuture<List<InetAddress>>>()
@@ -145,6 +118,9 @@ class DoHDns internal constructor(
     }
     override fun lookup(hostname: String): List<InetAddress> {
         if (!isBusinessDomain(hostname)) return Dns.SYSTEM.lookup(hostname)
+        if (isPixivDomain(hostname) && STATIC_ADDRESSES[hostname].isNullOrEmpty()) {
+            return Dns.SYSTEM.lookup(hostname)
+        }
 
         val now = clock()
         val winner = winners[hostname]
@@ -253,15 +229,6 @@ class DoHDns internal constructor(
             )
             diagnostics.warn("resolve fallback host=$hostname -> ${fallback.first().hostAddress}")
             return fallback
-        }
-
-        // 兜底二：一个可试地址都没有时，单独再问一次名单末尾的 DoH（自建）：
-        // 它是唯一在任何网络下都干净的出口，上一次失败可能只是瞬时。
-        // 垫底的系统 DNS 例外：刚问过且多半是投毒答案，重问一次没有意义
-        sourcesFor(hostname).lastOrNull { sourceName(it) != SYSTEM_SOURCE_NAME }?.let { lastResort ->
-            resolveVia(lastResort, hostname, sourcesSeen, probesSeen)?.let { winner ->
-                return acceptAndRoute(hostname, winner, racedAt, sourcesSeen, probesSeen)
-            }
         }
 
         traces[hostname] = ResolveTrace(
@@ -598,11 +565,10 @@ class DoHDns internal constructor(
 
         const val AO3_MAIN_HOST = "archiveofourown.org"
 
+        const val RELAY_HOST = "pic-relay.cyou"
+
         val STATIC_ADDRESSES = mapOf(
             "poipiku.com" to listOf("54.199.93.197"),
-            // 直连 CDN 只认 CloudFront 边缘 IP；只给兜底路径，不参与来源竞速。
-            // 前三个按网段分散：原生通道只取前 3 条，单个网段整体失效时仍有别的出口。
-            // 第一位保持 54.239.180.51（兜底路径只取一条，也是实测最快的边缘）。
             "cdn.poipiku.com" to listOf(
                 "54.239.180.51",
                 "108.139.10.67",
@@ -615,18 +581,33 @@ class DoHDns internal constructor(
                 "3.167.212.69",
             ),
             "www.pixiv.net" to listOf("172.64.145.17", "104.18.42.239"),
+            "oauth.secure.pixiv.net" to listOf("172.64.145.17", "104.18.42.239"),
+            "pixiv.net" to listOf(
+                "210.140.139.152",
+                "210.140.139.155",
+                "210.140.139.158",
+                "210.140.139.161",
+            ),
             "app-api.pixiv.net" to listOf("172.64.145.17", "104.18.42.239"),
             "i.pximg.net" to listOf("210.140.139.129", "210.140.139.133", "210.140.139.134"),
             "archiveofourown.org" to listOf("104.20.8.2", "104.20.9.2"),
+            "pic-relay.cyou" to listOf(
+                "172.67.193.18",
+                "104.21.73.233",
+                "172.64.153.61",
+                "172.64.146.66",
+            ),
         )
 
-        const val WORKER_RESOLVE_TTL_MS = 10 * 60 * 1000L
+        const val ALIDNS_DOH_URL = "https://dns.alidns.com/dns-query"
+        val ALIDNS_BOOTSTRAP_IPS = listOf("223.5.5.5", "2400:3200::1")
 
-        const val WORKER_DOH_URL = "https://pic-relay.cyou/dns-query"
+        const val ALIDNS_SOURCE_NAME = "alidns"
 
-        val PIKU_RELAY_ADDRESSES = listOf("172.67.193.18", "104.21.73.233")
+        const val PIKU_DOH_URL = "https://pic-relay.cyou/dns-query"
+        val PIKU_DOH_BOOTSTRAP_IPS: List<String> get() = STATIC_ADDRESSES.getValue(RELAY_HOST)
+        const val PIKU_DOH_SOURCE_NAME = "Piku DoH"
 
-        const val WORKER_SOURCE_NAME = "自建"
         const val STATIC_SOURCE_NAME = "内置固定 IP"
 
         fun isPixivDomain(hostname: String): Boolean =

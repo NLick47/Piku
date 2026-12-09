@@ -16,8 +16,7 @@ internal object NetworkTuning {
     const val READ_TIMEOUT_MS = 30_000L
     const val WRITE_TIMEOUT_MS = 30_000L
 
-    /** 图片 client 的总超时：原生通道要把地址池逐个试完，比常规线路的预算宽 */
-    const val IMAGE_CALL_TIMEOUT_MS = 30_000L
+    const val IMAGE_CALL_TIMEOUT_MS = 40_000L
 
     const val HD_IMAGE_CALL_TIMEOUT_MS = 180_000L
 

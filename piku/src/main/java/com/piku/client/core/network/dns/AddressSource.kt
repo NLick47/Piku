@@ -8,7 +8,7 @@ internal fun interface AddressSource {
     fun resolve(hostname: String): List<InetAddress>
 }
 
-/** 带名字的来源：诊断报告要显示每条 IP 是从哪来的（系统 DNS / alidns / cloudflare） */
+/** 诊断用的来源名 */
 internal interface NamedAddressSource {
     val name: String
 }

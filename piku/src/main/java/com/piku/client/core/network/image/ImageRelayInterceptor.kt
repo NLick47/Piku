@@ -121,6 +121,7 @@ class ImageRelayInterceptor(
         }
 
         if (controller.baseRoute(upstream) == ImageRoute.RELAY) {
+            if (controller.route(upstream) == ImageRoute.NATIVE) rescue(request, ctx)?.let { return it }
             when (val outcome = tryRelays(chain, request, upstream, relayHealth)) {
                 is RelayOutcome.Answered -> return outcome.response
                 is RelayOutcome.Rejected -> {
@@ -134,6 +135,7 @@ class ImageRelayInterceptor(
                 RelayOutcome.Unreachable -> {
                     controller.markRelayFailed(upstream)
                     logDecision(upstream)
+                    rescueViaRelay(request, ctx)?.let { return it }
                     return direct(chain, request, ctx, cause = null)
                 }
             }
@@ -147,11 +149,35 @@ class ImageRelayInterceptor(
             if (chain.call().isCanceled()) throw e
             controller.markDirectFailed(upstream, isSniBlockedLike(e))
             logDecision(upstream)
+            rescue(request, ctx)?.let { return it }
             if (!hasRoomFor(ctx, ImageCallBudget.relayWorstMs)) throw ManagedBudgetExhausted(e)
             val outcome = tryRelays(chain, request, upstream, relayHealth)
             if (outcome is RelayOutcome.Answered) return outcome.response
             if (outcome is RelayOutcome.Rejected) ctx.offer(outcome.response)
+            rescueViaRelay(request, ctx)?.let { return it }
             throw e
+        }
+    }
+
+    private fun rescueViaRelay(request: Request, ctx: ImageFetchContext): Response? {
+        val native = nativeTransport ?: return null
+        if (!ctx.upstream.nativeCapable) return null
+        if (!controller.canTryRelayNative(ctx.upstream)) return null
+        val budget = ImageCallBudget.nativeBudgetMs(runtime.monotonicNow() - ctx.startedAt)
+        return when (val outcome = native.fetchViaRelay(request, budget)) {
+            is NativeOutcome.Ok -> {
+                controller.markRelayNativeSucceeded(ctx.upstream)
+                outcome.response
+            }
+            is NativeOutcome.Rejected -> {
+                ctx.offer(outcome.response)
+                null
+            }
+            NativeOutcome.Failed -> {
+                controller.markRelayNativeFailed(ctx.upstream)
+                null
+            }
+            NativeOutcome.Skipped -> null
         }
     }
 

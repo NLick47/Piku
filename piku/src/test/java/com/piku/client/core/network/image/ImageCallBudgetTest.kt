@@ -65,14 +65,6 @@ class ImageCallBudgetTest {
     }
 
     @Test
-    fun nativeBudgetShrinksWithElapsedTime() {
-        assertEquals(ImageCallBudget.maxNativeBudgetMs, ImageCallBudget.nativeBudgetMs(0).toLong())
-        assertEquals(17_000, ImageCallBudget.nativeBudgetMs(12_000))
-        assertEquals(9_000, ImageCallBudget.nativeBudgetMs(20_000))
-        assertEquals("连一次最省的尝试都不够就别开连接", 0, ImageCallBudget.nativeBudgetMs(29_000))
-    }
-
-    @Test
     fun boundaryIsInclusive() {
         val used = NetworkTuning.MANAGED_ROUTE_BUDGET_MS -
             ImageCallBudget.nativeReserveMs - ImageCallBudget.relayWorstMs

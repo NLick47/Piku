@@ -23,3 +23,6 @@ piku-ech/target/
 # 本地工具状态
 .workbuddy/
 .zcode/
+
+# 本地 debug 发布包（固定名字，每次覆盖）
+/Piku-debug.apk

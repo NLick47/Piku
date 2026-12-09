@@ -60,8 +60,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
+import okhttp3.Cache
 import okhttp3.Call
 import okhttp3.CookieJar
+import okhttp3.Dispatcher
 import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -253,9 +255,12 @@ object NetworkModule {
         client: OkHttpClient,
         imageDiagnostics: ImageDiagnostics,
         runtime: NetworkRuntime,
+        httpCache: Cache,
     ): OkHttpClient =
         client.newBuilder()
             .callTimeout(NetworkTuning.IMAGE_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .cache(httpCache)
+            .dispatcher(Dispatcher().apply { maxRequestsPerHost = IMAGE_MAX_REQUESTS_PER_HOST })
             // 加在最后：它离网络最近，看到的是中转改写之后的域名
             .addInterceptor(ImageNetworkInterceptor(imageDiagnostics, runtime))
             .build()
@@ -269,6 +274,11 @@ object NetworkModule {
         image.newBuilder()
             .callTimeout(NetworkTuning.HD_IMAGE_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .build()
+
+    @Provides
+    @Singleton
+    fun provideImageHttpCache(@ApplicationContext context: Context): Cache =
+        Cache(context.cacheDir.resolve("image_http_cache"), 200L * 1024 * 1024)
 
     @Provides
     @Singleton
@@ -344,9 +354,7 @@ object NetworkModule {
         return EchCallFactory(
             echConfig = { echConfigStore.currentOrFetch(ECH_CONFIG_WAIT_MS) },
             endpoints = { host ->
-                // 静态表优先 其次问自建 DoH 拿到就信 最后才做明文探测兜底
                 DoHDns.STATIC_ADDRESSES[host]
-                    ?: doHDns.workerResolve(host).takeIf { it.isNotEmpty() }
                     ?: runCatching { doHDns.lookup(host).mapNotNull { it.hostAddress } }
                         .getOrDefault(emptyList())
             },
@@ -584,6 +592,8 @@ object NetworkModule {
     private const val GITHUB_API_BASE_URL = "https://api.github.com/"
     private const val TRANSLATE_PLACEHOLDER_BASE_URL = "https://localhost/"
     private val USER_AGENT = ApiConfig.PIKU_USER_AGENT
+
+    const val IMAGE_MAX_REQUESTS_PER_HOST = 12
 
     private const val TAG = "PikuDiag"
 

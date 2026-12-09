@@ -69,14 +69,48 @@ class NativeImageTransport(
         }
     }
 
-    private fun attempt(request: Request, addresses: List<String>, budgetMs: Int): NativeOutcome {
+    fun fetchViaRelay(original: Request, budgetMs: Int): NativeOutcome {
+        if (budgetMs <= 0) return NativeOutcome.Skipped
+        val upstream = ImageUpstream.of(original.url.host) ?: return NativeOutcome.Skipped
+        if (!upstream.nativeCapable || original.method != "GET") return NativeOutcome.Skipped
+        val addresses = DoHDns.STATIC_ADDRESSES[DoHDns.RELAY_HOST] ?: return NativeOutcome.Skipped
+        if (addresses.isEmpty()) return NativeOutcome.Skipped
+        if (!inFlight.tryAcquire()) return NativeOutcome.Skipped
+        try {
+            val relayRequest = original.newBuilder()
+                .url(
+                    original.url.newBuilder()
+                        .host(DoHDns.RELAY_HOST)
+                        .encodedPath(upstream.relayPath(original.url.encodedPath))
+                        .build(),
+                )
+                .build()
+            return attempt(
+                relayRequest,
+                addresses,
+                budgetMs,
+                referer = original.url.newBuilder().query(null).fragment(null).build().toString(),
+                responseRequest = original,
+            )
+        } finally {
+            inFlight.release()
+        }
+    }
+
+    private fun attempt(
+        request: Request,
+        addresses: List<String>,
+        budgetMs: Int,
+        referer: String = request.url.newBuilder().query(null).fragment(null).build().toString(),
+        responseRequest: Request = request,
+    ): NativeOutcome {
         val url = request.url
         val dotted = url.newBuilder().host("${url.host}.").build().toString()
         val headers = listOf(
             "user-agent" to userAgent,
             "accept" to "image/*,*/*;q=0.8",
             // 与常规线路的 RefererInterceptor 同口径：poipiku CDN 认本站地址，缺 Referer 可能吃边缘防盗链
-            "referer" to request.url.newBuilder().query(null).fragment(null).build().toString(),
+            "referer" to referer,
         )
         val deadline = runtime.monotonicNow() + budgetMs
         var lastError: IOException? = null
@@ -104,11 +138,11 @@ class NativeImageTransport(
             when (classifyImageStatus(result.status)) {
                 ImageHttpOutcome.SUCCESS -> {
                     Log.d(TAG, "native sni $ip -> ${result.status} ${result.body.size}B")
-                    return NativeOutcome.Ok(result.toOkHttp(request))
+                    return NativeOutcome.Ok(result.toOkHttp(responseRequest))
                 }
                 ImageHttpOutcome.OBJECT_REJECTED, ImageHttpOutcome.REDIRECT -> {
                     Log.d(TAG, "native sni $ip -> ${result.status}（对象级应答，不记线路故障）")
-                    return NativeOutcome.Rejected(result.toOkHttp(request))
+                    return NativeOutcome.Rejected(result.toOkHttp(responseRequest))
                 }
                 ImageHttpOutcome.ROUTE_TROUBLE -> lastError = IOException("HTTP ${result.status}")
             }
@@ -148,7 +182,6 @@ class NativeImageTransport(
         /** 与原生侧 `timeout_ms.max(1000)` 对齐，否则更短的切片会被悄悄拉长 */
         const val MIN_PER_IP_MS = 1_000
 
-        /** 单个地址给 3s，够慢网把一张 _640 读完；失败立即换下一个 */
         const val PER_IP_TIMEOUT_MS = 3_000
 
         /** 与 OkHttp 默认的 maxRequestsPerHost 对齐：原生已是正式线路时不该被自己卡住 */

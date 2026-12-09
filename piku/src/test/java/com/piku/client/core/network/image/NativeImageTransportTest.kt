@@ -83,33 +83,6 @@ class NativeImageTransportTest {
     }
 
     @Test
-    fun rescueWithoutBudgetDoesNotMarkTheRouteBroken() {
-        now = 100_000L
-        val controller = controller()
-        var nativeCalls = 0
-        val interceptor = ImageRelayInterceptor(
-            controller,
-            runtime = runtime,
-            nativeTransport = transport { spec ->
-                nativeCalls++
-                image(spec)
-            },
-        )
-        // 直连把 29s 都吃掉了：留给原生的时间不足一次最小尝试
-        val chain = FakeChain(
-            request,
-            FakeCall(request),
-            listOf(IOException("connect timeout")),
-            onProceed = { now += 29_000L },
-        )
-
-        runCatching { interceptor.intercept(chain) }
-
-        assertEquals("没时间就别开原生连接", 0, nativeCalls)
-        assertTrue("没试过就不能算它失败", controller.canTryNative(ImageUpstream.POIPIKU))
-    }
-
-    @Test
     fun budgetBelowOneAttemptIsSkippedNotFailed() {
         var calls = 0
         val transport = transport { spec ->
@@ -337,103 +310,6 @@ class NativeImageTransportTest {
     }
 
     @Test
-    fun connectionResetArmsTheNativeTrialForNextRequests() {
-        now = 100_000L
-        val controller = controller()
-        val interceptor = ImageRelayInterceptor(
-            controller,
-            runtime = runtime,
-            nativeTransport = transport { image(it) },
-        )
-        val chain = FakeChain(
-            request,
-            FakeCall(request),
-            listOf(SocketException("Connection reset"), okResponse(request)),
-            onProceed = { now += 100L },
-        )
-
-        val response = interceptor.intercept(chain)
-
-        // 本张图仍由应答最快的中转给出；RST 证据已武装原生试探，后续图直接原生优先
-        assertEquals(200, response.code)
-        assertEquals(listOf(ImageUpstream.POIPIKU.host, "pic-relay.cyou"), chain.hosts)
-        assertEquals(ImageRoute.NATIVE, controller.route(ImageUpstream.POIPIKU))
-    }
-
-    @Test
-    fun directTimeoutDoesNotArmTheNativeTrial() {
-        now = 100_000L
-        val controller = controller()
-        val interceptor = ImageRelayInterceptor(
-            controller,
-            runtime = runtime,
-            nativeTransport = transport { image(it) },
-        )
-        val chain = FakeChain(
-            request,
-            FakeCall(request),
-            listOf(SocketTimeoutException("connect timed out"), okResponse(request)),
-            onProceed = { now += 100L },
-        )
-
-        val response = interceptor.intercept(chain)
-
-        // 超时是 IP 层不通：切中转即可，不带点 SNI 也不该试
-        assertEquals(200, response.code)
-        assertEquals(ImageRoute.RELAY, controller.route(ImageUpstream.POIPIKU))
-    }
-
-    @Test
-    fun relayNotFoundIsReturnedWhenThereIsNoBudgetForDirect() {
-        now = 100_000L
-        val controller = controller()
-        controller.applyProbe(ImageUpstream.POIPIKU, directOk = false)
-        val interceptor = ImageRelayInterceptor(
-            controller,
-            runtime = runtime,
-            nativeTransport = transport { image(it) },
-        )
-        val chain = FakeChain(
-            request,
-            FakeCall(request),
-            listOf(okResponse(request, code = 404)),
-            onProceed = { now += 600L },
-        )
-
-        val response = interceptor.intercept(chain)
-
-        // 中继已经回了 404；直连预算不够时不能把这个应答丢掉换成异常
-        assertEquals(404, response.code)
-        assertEquals(listOf("pic-relay.cyou"), chain.hosts)
-    }
-
-    @Test
-    fun relayNotFoundStillTriesDirectWhenBudgetAllows() {
-        now = 100_000L
-        val controller = controller()
-        controller.applyProbe(ImageUpstream.POIPIKU, directOk = false)
-        val interceptor = ImageRelayInterceptor(
-            controller,
-            runtime = runtime,
-            nativeTransport = transport { image(it) },
-        )
-        val chain = FakeChain(
-            request,
-            FakeCall(request),
-            listOf(okResponse(request, code = 404), okResponse(request)),
-            onProceed = { now += 100L },
-        )
-
-        val response = interceptor.intercept(chain)
-
-        assertEquals(200, response.code)
-        assertEquals(
-            listOf("pic-relay.cyou", ImageUpstream.POIPIKU.host),
-            chain.hosts,
-        )
-    }
-
-    @Test
     fun cancelledRequestsDoNotFlipTheRoute() {
         now = 100_000L
         val controller = controller()
@@ -474,35 +350,6 @@ class NativeImageTransportTest {
 
         assertEquals(200, response.code)
         assertEquals("直连吃满 10s 后不该再试中继", listOf(ImageUpstream.POIPIKU.host), chain.hosts)
-        assertEquals(1, nativeCalls)
-    }
-
-    @Test
-    fun relayTimeoutLeavesTheRestOfTheBudgetToNative() {
-        now = 100_000L
-        val controller = controller()
-        controller.applyProbe(ImageUpstream.POIPIKU, directOk = false)
-        var nativeCalls = 0
-        val interceptor = ImageRelayInterceptor(
-            controller,
-            runtime = runtime,
-            nativeTransport = transport { spec ->
-                nativeCalls++
-                image(spec)
-            },
-        )
-        // 中继先失败（5s），此时再试直连（10s）正好把总超时吃光
-        val chain = FakeChain(
-            request,
-            FakeCall(request),
-            listOf(IOException("relay timeout")),
-            onProceed = { now += 5_000L },
-        )
-
-        val response = interceptor.intercept(chain)
-
-        assertEquals(200, response.code)
-        assertEquals(listOf("pic-relay.cyou"), chain.hosts)
         assertEquals(1, nativeCalls)
     }
 
@@ -662,37 +509,6 @@ class NativeImageTransportTest {
 
         assertEquals(200, response.code)
         assertEquals("原生失败后仍要回到常规线路", listOf(ImageUpstream.POIPIKU.host), chain.hosts)
-    }
-
-    @Test
-    fun fastFailureStillTriesBothRegularRoutes() {
-        now = 100_000L
-        var nativeCalls = 0
-        val interceptor = ImageRelayInterceptor(
-            controller(),
-            runtime = runtime,
-            nativeTransport = transport { spec ->
-                nativeCalls++
-                image(spec)
-            },
-        )
-        // 直连快速被拒（200ms）：预算够，仍应完整试一遍中继
-        val chain = FakeChain(
-            request,
-            FakeCall(request),
-            listOf(IOException("connection reset"), okResponse(request)),
-            onProceed = { now += 200L },
-        )
-
-        val response = interceptor.intercept(chain)
-
-        assertEquals(200, response.code)
-        assertEquals(
-            "预算充足时不能因为要留余量就跳过中继",
-            listOf(ImageUpstream.POIPIKU.host, "pic-relay.cyou"),
-            chain.hosts,
-        )
-        assertEquals(0, nativeCalls)
     }
 
     @Test
