@@ -66,6 +66,9 @@ class ImageRouteController(
 
         @Volatile
         var lastDecision: Decision? = null
+
+        @Volatile
+        var inlineHdDecision: Boolean? = null
     }
 
     private val routes: Map<ImageUpstream, Route> = ImageUpstream.entries.associateWith { upstream ->
@@ -179,11 +182,15 @@ class ImageRouteController(
     fun worthFullImageInline(upstream: ImageUpstream): Boolean {
         // 原生通道没有历史测速样本，但它此时是唯一通的线路：降级只会剩下糊图
         if (route(upstream) == ImageRoute.NATIVE) return true
-        val estimate = stateOf(upstream).speed.estimatedMs(
+        val state = stateOf(upstream)
+        state.inlineHdDecision?.let { return it }
+        val estimate = state.speed.estimatedMs(
             bytes = RouteSpeed.FULL_IMAGE_BYTES_ESTIMATE,
             relay = useRelay(upstream),
         ) ?: return false
-        return estimate <= RouteSpeed.FULL_IMAGE_BUDGET_MS
+        val decided = estimate <= RouteSpeed.FULL_IMAGE_BUDGET_MS
+        state.inlineHdDecision = decided
+        return decided
     }
 
     internal fun speed(upstream: ImageUpstream): RouteSpeed = stateOf(upstream).speed
@@ -211,6 +218,7 @@ class ImageRouteController(
         state.nativeUntil = 0L
         state.nativeBlockUntil = 0L
         state.relayNativeBlockUntil = 0L
+        state.inlineHdDecision = null
         state.nativeEpoch.incrementAndGet()
         ifAuto {
             if (!directOk) {
