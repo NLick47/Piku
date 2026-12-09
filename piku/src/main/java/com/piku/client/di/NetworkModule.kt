@@ -60,7 +60,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
-import okhttp3.Cache
 import okhttp3.Call
 import okhttp3.CookieJar
 import okhttp3.Dispatcher
@@ -255,11 +254,9 @@ object NetworkModule {
         client: OkHttpClient,
         imageDiagnostics: ImageDiagnostics,
         runtime: NetworkRuntime,
-        httpCache: Cache,
     ): OkHttpClient =
         client.newBuilder()
             .callTimeout(NetworkTuning.IMAGE_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            .cache(httpCache)
             .dispatcher(Dispatcher().apply { maxRequestsPerHost = IMAGE_MAX_REQUESTS_PER_HOST })
             // 加在最后：它离网络最近，看到的是中转改写之后的域名
             .addInterceptor(ImageNetworkInterceptor(imageDiagnostics, runtime))
@@ -274,11 +271,6 @@ object NetworkModule {
         image.newBuilder()
             .callTimeout(NetworkTuning.HD_IMAGE_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .build()
-
-    @Provides
-    @Singleton
-    fun provideImageHttpCache(@ApplicationContext context: Context): Cache =
-        Cache(context.cacheDir.resolve("image_http_cache"), 200L * 1024 * 1024)
 
     @Provides
     @Singleton

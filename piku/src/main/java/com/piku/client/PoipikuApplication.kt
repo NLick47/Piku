@@ -28,10 +28,8 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
-import java.io.File
 import javax.inject.Named
 
 internal const val IMAGE_CACHE_DIR = "image_cache"
@@ -82,17 +80,6 @@ class PoipikuApplication : Application() {
                 .crossfade(200)
                 .diskCache(entryPoint.imageDiskCache())
                 .build()
-        }
-
-        val settings = entryPoint.settingsRepository()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            settings.imageCacheEnabled.collect { enabled ->
-                if (!enabled && File(cacheDir, IMAGE_CACHE_DIR).exists()) {
-                    runCatching {
-                        SingletonImageLoader.get(this@PoipikuApplication).diskCache?.clear()
-                    }
-                }
-            }
         }
 
         // 冷启动后台刷新目录

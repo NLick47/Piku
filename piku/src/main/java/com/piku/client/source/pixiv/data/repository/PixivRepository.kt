@@ -1055,7 +1055,11 @@ private fun PixivAppIllust.matchesKind(kind: String?): Boolean = when (kind) {
 
 internal fun PixivAppIllust.toWork(hdThumb: Boolean = true): Work? {
     val illustId = illustId
-    val thumb = imageUrls.medium.ifBlank { imageUrls.squareMedium }.ifBlank { imageUrls.large }
+    val thumb = if (hdThumb) {
+        imageUrls.large.ifBlank { imageUrls.medium }.ifBlank { imageUrls.squareMedium }
+    } else {
+        imageUrls.medium.ifBlank { imageUrls.squareMedium }.ifBlank { imageUrls.large }
+    }
     if (illustId <= 0 || thumb.isBlank()) return null
     return Work(
         id = illustId,

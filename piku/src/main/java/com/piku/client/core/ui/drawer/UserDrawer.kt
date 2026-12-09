@@ -50,7 +50,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -125,10 +124,8 @@ fun UserDrawer(
     onToggleAdult: () -> Unit,
     appLockEnabled: Boolean = false,
     incognitoEnabled: Boolean = false,
-    imageCacheEnabled: Boolean = true,
     onToggleAppLock: () -> Unit = {},
     onToggleIncognito: () -> Unit = {},
-    onToggleImageCache: () -> Unit = {},
     onSettingsClick: () -> Unit,
     onAboutClick: () -> Unit,
     onThemeClick: () -> Unit,
@@ -183,10 +180,8 @@ fun UserDrawer(
                 onToggleAdult = onToggleAdult,
                 appLockEnabled = appLockEnabled,
                 incognitoEnabled = incognitoEnabled,
-                imageCacheEnabled = imageCacheEnabled,
                 onToggleAppLock = onToggleAppLock,
                 onToggleIncognito = onToggleIncognito,
-                onToggleImageCache = onToggleImageCache,
                 onSettingsClick = {
                     settingsExpanded = !settingsExpanded
                     onSettingsClick()
@@ -243,10 +238,8 @@ private fun DrawerPanel(
     onToggleAdult: () -> Unit,
     appLockEnabled: Boolean,
     incognitoEnabled: Boolean,
-    imageCacheEnabled: Boolean,
     onToggleAppLock: () -> Unit,
     onToggleIncognito: () -> Unit,
-    onToggleImageCache: () -> Unit,
     onSettingsClick: () -> Unit,
     onAboutClick: () -> Unit,
     onThemeClick: () -> Unit,
@@ -584,14 +577,6 @@ private fun DrawerPanel(
                         label = stringResource(R.string.menu_incognito),
                         checked = incognitoEnabled,
                         onToggle = onToggleIncognito,
-                        dark = dark,
-                        accent = iconAccent,
-                    )
-                    ToggleRow(
-                        icon = Icons.Outlined.PhotoLibrary,
-                        label = stringResource(R.string.menu_image_cache),
-                        checked = imageCacheEnabled,
-                        onToggle = onToggleImageCache,
                         dark = dark,
                         accent = iconAccent,
                     )
