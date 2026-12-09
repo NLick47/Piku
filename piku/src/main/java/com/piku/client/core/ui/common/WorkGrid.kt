@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.piku.client.R
 import com.piku.client.core.model.ReadingProgress
 import com.piku.client.core.model.Work
@@ -238,8 +240,20 @@ fun WorkCard(
                 },
             ),
     ) {
+        val thumbUrl = feedThumbUrl(work.thumbnailUrl)
+        val thumbContext = LocalContext.current
+        val thumbRequest = remember(thumbUrl, thumbContext) {
+            if (thumbUrl.isBlank()) {
+                null
+            } else {
+                ImageRequest.Builder(thumbContext)
+                    .data(thumbUrl)
+                    .placeholderMemoryCacheKey(thumbUrl)
+                    .build()
+            }
+        }
         Box(Modifier.fillMaxWidth()) {
-            if (work.thumbnailUrl.isBlank()) {
+            if (thumbRequest == null) {
                 // 兜底：历史/收藏里无缩略图信息的旧记录，显示中性占位而非空白
                 Box(
                     modifier = Modifier
@@ -257,7 +271,7 @@ fun WorkCard(
                 }
             } else {
                 AsyncImage(
-                    model = feedThumbUrl(work.thumbnailUrl),
+                    model = thumbRequest,
                     contentDescription = work.title,
                     // 暗色模式下压暗白底缩略图，避免网格里出现刺眼的"亮块"
                     colorFilter = PikuColors.tameWhiteFilter,

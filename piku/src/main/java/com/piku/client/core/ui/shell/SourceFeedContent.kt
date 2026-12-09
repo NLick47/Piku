@@ -74,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.ContentScale
@@ -97,6 +98,7 @@ import com.piku.client.core.source.SourceListLayout
 import com.piku.client.core.source.SourceScope
 import com.piku.client.core.source.SourceWorkOpen
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.piku.client.core.ui.common.FavoriteHeartBurst
 import com.piku.client.core.ui.common.EffectOnChange
 import com.piku.client.core.ui.common.LoaderDots
@@ -965,8 +967,16 @@ private fun RankingSpotlight(
                 .fillMaxWidth()
                 .height(heroHeight),
         ) {
+            val heroUrl = heroFeedThumbUrl(work.thumbnailUrl)
+            val heroContext = LocalContext.current
+            val heroRequest = remember(heroUrl, heroContext) {
+                ImageRequest.Builder(heroContext)
+                    .data(heroUrl)
+                    .placeholderMemoryCacheKey(heroUrl)
+                    .build()
+            }
             AsyncImage(
-                model = heroFeedThumbUrl(work.thumbnailUrl),
+                model = heroRequest,
                 contentDescription = work.title,
                 colorFilter = PikuColors.tameWhiteFilter,
                 modifier = Modifier

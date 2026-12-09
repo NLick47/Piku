@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.size.Size as CoilSize
 import com.piku.client.R
@@ -106,6 +107,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
 /** 首屏可见 item 数超过该值（约 6 行）时显示"回到顶部"悬浮按钮 */
@@ -562,6 +564,9 @@ internal fun ThumbnailPrefetchEffect(
         }
     }
     LaunchedEffect(works, gridState, itemOffset) {
+        val loader = SingletonImageLoader.get(context)
+        val memoryCache = loader.memoryCache
+        val inFlight = ConcurrentHashMap.newKeySet<String>()
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .distinctUntilChanged()
             .collect { lastGrid ->
@@ -570,17 +575,23 @@ internal fun ThumbnailPrefetchEffect(
                 val side = gridState.layoutInfo.visibleItemsInfo
                     .firstOrNull { it.index >= itemOffset }?.size?.width?.takeIf { it > 0 }
                     ?: fallbackSidePx
-                val loader = SingletonImageLoader.get(context)
                 works
                     .drop(lastWork + 1)
                     .take(PREFETCH_IMAGE_COUNT)
                     .forEach { work ->
                         val url = feedThumbUrl(work.thumbnailUrl)
                         if (url.isBlank()) return@forEach
+                        if (memoryCache?.get(MemoryCache.Key(url)) != null) return@forEach
+                        if (!inFlight.add(url)) return@forEach
                         loader.enqueue(
                             ImageRequest.Builder(context)
                                 .data(url)
                                 .size(CoilSize(side, side))
+                                .listener(
+                                    onSuccess = { _, _ -> inFlight.remove(url) },
+                                    onError = { _, _ -> inFlight.remove(url) },
+                                    onCancel = { inFlight.remove(url) },
+                                )
                                 .build(),
                         )
                     }
