@@ -159,6 +159,19 @@ class FeedRepository @Inject constructor(
         return popularTagCacheRepository.load()?.let { Result.success(it) } ?: fetched
     }
 
+    suspend fun getUserById(userId: Long): Result<FollowUser> =
+        apiCall {
+            val html = withContext(Dispatchers.Default) { api.getUserPage(userId).string() }
+            val info = withContext(Dispatchers.Default) { UserPageParser.parse(html) }
+            val name = info.userName?.takeIf { it.isNotBlank() } ?: throw AppError.NotFound
+            FollowUser(
+                userId = userId,
+                name = name,
+                avatarUrl = info.avatarUrl,
+                followed = info.followed,
+            )
+        }
+
     suspend fun getUserSearch(keyword: String, page: Int): Result<List<FollowUser>> =
         apiCall {
             val html = withContext(Dispatchers.Default) { api.getUserSearch(keyword, page).string() }

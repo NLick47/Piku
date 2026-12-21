@@ -8,10 +8,12 @@ import com.piku.client.core.source.SourceContentBackup
 import com.piku.client.core.source.SourceLinkParser
 import com.piku.client.core.source.SourceScopes
 import com.piku.client.core.source.SourceSearch
+import com.piku.client.core.source.SourceUserResolver
 import com.piku.client.core.storage.prefs.SharedPreferencesCredentialStorage
 import com.piku.client.core.ui.drawer.SourceDrawerPlugin
 import com.piku.client.source.ao3.data.auth.Ao3Auth
 import com.piku.client.source.ao3.data.auth.Ao3AuthStore
+import com.piku.client.source.ao3.data.id.Ao3UserResolver
 import com.piku.client.source.ao3.data.link.Ao3LinkParser
 import com.piku.client.source.ao3.data.local.Ao3ScopeStore
 import com.piku.client.source.ao3.data.source.Ao3ContentBackup
@@ -50,6 +52,10 @@ object Ao3SourceModule {
     @Provides
     @IntoSet
     fun ao3LinkParser(impl: Ao3LinkParser): SourceLinkParser = impl
+
+    @Provides
+    @IntoSet
+    fun ao3UserResolver(impl: Ao3UserResolver): SourceUserResolver = impl
 
     /** 圈层订阅落盘在 AO3 自己的 prefs 文件里（别的源没有圈层概念，不碰全局设置） */
     @Provides

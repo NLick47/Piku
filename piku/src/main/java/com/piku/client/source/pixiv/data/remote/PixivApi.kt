@@ -110,6 +110,23 @@ data class PixivIllustBody(
 )
 
 @Serializable
+data class PixivUserResponse(
+    val error: Boolean = false,
+    val body: PixivUserBody = PixivUserBody(),
+)
+
+@Serializable
+data class PixivUserBody(
+    @Serializable(with = FlexibleStringSerializer::class) val userId: String = "",
+    val name: String = "",
+    val image: String = "",
+    val imageBig: String = "",
+    @SerialName("isFollowed") val isFollowed: Boolean = false,
+) {
+    val userIdLong: Long get() = userId.toLongOrNull() ?: 0L
+}
+
+@Serializable
 data class PixivRecommendResponse(
     val error: Boolean = false,
     val body: PixivRecommendBody = PixivRecommendBody(),
@@ -239,6 +256,9 @@ interface PixivApi {
 
     @GET("ajax/novel/{novelId}")
     suspend fun novelMeta(@Path("novelId") novelId: Long): PixivNovelAjaxResponse
+
+    @GET("ajax/user/{userId}")
+    suspend fun userById(@Path("userId") userId: Long): PixivUserResponse
 
 
     /**

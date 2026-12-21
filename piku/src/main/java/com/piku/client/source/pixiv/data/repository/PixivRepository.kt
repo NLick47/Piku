@@ -345,6 +345,41 @@ class PixivRepository @Inject constructor(
         SourcePage(items = response.novels.mapNotNull { it.toWork() })
     }
 
+    suspend fun userById(userId: Long): Result<FollowUser> {
+        if (pixivAuth.hasSession()) {
+            val viaApp = apiCall {
+                val signature = endpoints.clientSignature(runtime.now())
+                val response = appApi.userDetail(
+                    clientTime = signature.time,
+                    clientHash = signature.hash,
+                    userId = userId,
+                )
+                val user = response.user
+                if (user.userId <= 0L) throw AppError.NotFound
+                FollowUser(
+                    userId = user.userId,
+                    name = user.name,
+                    avatarUrl = user.profileImageUrls.medium.takeIf { it.isNotBlank() },
+                    followed = user.isFollowed,
+                )
+            }
+            if (viaApp.isSuccess || viaApp.exceptionOrNull() is AppError.NotFound) return viaApp
+        }
+        return apiCall {
+            val response = api.userById(userId)
+            if (response.error) throw AppError.NotFound
+            val body = response.body
+            val id = body.userIdLong
+            if (id <= 0L) throw AppError.NotFound
+            FollowUser(
+                userId = id,
+                name = body.name,
+                avatarUrl = body.imageBig.ifBlank { body.image }.takeIf { it.isNotBlank() },
+                followed = body.isFollowed,
+            )
+        }
+    }
+
     suspend fun searchUsers(word: String, offset: Int): Result<List<FollowUser>> = apiCall {        val signature = endpoints.clientSignature(runtime.now())
         val response = appApi.searchUser(
             clientTime = signature.time,

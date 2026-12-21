@@ -6,8 +6,10 @@ import com.piku.client.core.source.SourceAuth
 import com.piku.client.core.source.SourceFollows
 import com.piku.client.core.source.SourceLinkParser
 import com.piku.client.core.source.SourceSearch
+import com.piku.client.core.source.SourceUserResolver
 import com.piku.client.core.ui.drawer.SourceDrawerPlugin
 import com.piku.client.source.pixiv.data.auth.PixivAuthRepository
+import com.piku.client.source.pixiv.data.id.PixivUserResolver
 import com.piku.client.source.pixiv.data.link.PixivLinkParser
 import com.piku.client.source.pixiv.data.source.PixivContentSource
 import com.piku.client.source.pixiv.data.source.PixivFollowsSource
@@ -48,6 +50,10 @@ object PixivSourceModule {
     @Provides
     @IntoSet
     fun pixivLinkParser(impl: PixivLinkParser): SourceLinkParser = impl
+
+    @Provides
+    @IntoSet
+    fun pixivUserResolver(impl: PixivUserResolver): SourceUserResolver = impl
 
     @Provides
     @IntoSet

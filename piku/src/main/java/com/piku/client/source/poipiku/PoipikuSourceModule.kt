@@ -6,8 +6,10 @@ import com.piku.client.core.source.SourceContentBackup
 import com.piku.client.core.source.RemoteBookmarkSource
 import com.piku.client.core.source.SourceFollows
 import com.piku.client.core.source.SourceLinkParser
+import com.piku.client.core.source.SourceUserResolver
 import com.piku.client.core.ui.drawer.SourceDrawerPlugin
 import com.piku.client.source.poipiku.data.auth.PoipikuAuth
+import com.piku.client.source.poipiku.data.id.PoipikuUserResolver
 import com.piku.client.source.poipiku.data.link.PoipikuLinkParser
 import com.piku.client.source.poipiku.data.source.PoipikuContentBackup
 import com.piku.client.source.poipiku.data.source.PoipikuContentSource
@@ -60,6 +62,10 @@ object PoipikuSourceModule {
     @Provides
     @IntoSet
     fun poipikuLinkParser(impl: PoipikuLinkParser): SourceLinkParser = impl
+
+    @Provides
+    @IntoSet
+    fun poipikuUserResolver(impl: PoipikuUserResolver): SourceUserResolver = impl
 
     /** 标签页在无检索插件的源上的回退取数：真链路包一层，分派层才换得掉 */
     @Provides

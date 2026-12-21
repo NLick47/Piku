@@ -95,6 +95,9 @@ interface PoipikuApi {
         @Query("PG") page: Int,
     ): ResponseBody
 
+    @GET("{userId}/")
+    suspend fun getUserPage(@Path("userId") userId: Long): ResponseBody
+
     /**
      * マイボックス（自己的作品列表，即网页端"マイボックス"）。需登录，ID 非本人时服务端 302 回公开主页。
      * 与 IllustListPcV 的唯一区别：把自己的非公開作品一并列出。

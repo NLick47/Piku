@@ -13,6 +13,7 @@ object Ao3UserParser {
         val bio: String = "",
         val iconUrl: String = "",
         val worksCount: Int? = null,
+        val hasProfileHeader: Boolean = false,
     )
 
     data class Ao3UserWorks(
@@ -52,10 +53,10 @@ object Ao3UserParser {
     private val TOTAL_LEADING = Regex("""^\s*([\d,]+)\s+Works?\b""", RegexOption.IGNORE_CASE)
 
     fun parseProfile(html: String, user: String): Ao3UserProfile {
-        val displayName = HEADER_NAME.find(html)?.groupValues?.get(1)
+        val headerName = HEADER_NAME.find(html)?.groupValues?.get(1)
             ?.let { Ao3Html.cleanText(it) }
             ?.takeIf { it.isNotBlank() }
-            ?: user
+        val displayName = headerName ?: user
 
         val iconHtml = ICON_BLOCK.find(html)?.groupValues?.get(1).orEmpty()
         val iconUrl = IMG_SRC.find(iconHtml)?.groupValues?.get(1)
@@ -94,6 +95,7 @@ object Ao3UserParser {
             bio = bio,
             iconUrl = iconUrl,
             worksCount = worksCount,
+            hasProfileHeader = headerName != null,
         )
     }
 

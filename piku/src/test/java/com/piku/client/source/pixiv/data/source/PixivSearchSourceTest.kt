@@ -31,6 +31,7 @@ import com.piku.client.source.pixiv.data.remote.PixivAutoWordsResponse
 import com.piku.client.source.pixiv.data.remote.PixivIllustResponse
 import com.piku.client.source.pixiv.data.remote.PixivIllustsResponse
 import com.piku.client.source.pixiv.data.remote.PixivNovelAjaxResponse
+import com.piku.client.source.pixiv.data.remote.PixivUserResponse
 import com.piku.client.source.pixiv.data.remote.PixivNovelDetailResponse
 import com.piku.client.source.pixiv.data.remote.PixivNovelsResponse
 import com.piku.client.source.pixiv.data.remote.PixivPagesResponse
@@ -140,6 +141,8 @@ class PixivSearchSourceTest {
         override suspend fun illustDetail(illustId: Long): PixivIllustResponse = PixivIllustResponse()
 
         override suspend fun novelMeta(novelId: Long): PixivNovelAjaxResponse = PixivNovelAjaxResponse()
+
+        override suspend fun userById(userId: Long): PixivUserResponse = PixivUserResponse()
 
         override suspend fun recommend(illustId: Long, limit: Int): PixivRecommendResponse =
             PixivRecommendResponse()
