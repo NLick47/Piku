@@ -8,6 +8,8 @@ import com.piku.client.core.source.SourcePage
 import com.piku.client.core.source.SourceSearch
 import com.piku.client.core.source.SourceSuggestion
 import com.piku.client.core.source.SourceTrendingTag
+import com.piku.client.source.ao3.data.remote.Ao3FacetParams
+import com.piku.client.source.ao3.data.remote.Ao3Languages
 import com.piku.client.source.ao3.data.remote.Ao3ScopeParams
 import com.piku.client.source.ao3.data.repository.Ao3Repository
 import javax.inject.Inject
@@ -53,7 +55,6 @@ class Ao3SearchSource @Inject constructor(
                 }
             }
 
-    /** 只声明实测过的排序维度；分级/警告筛选的参数取值未验证，不摆出来 */
     override val filterGroups = listOf(
         SearchFilterGroupSpec(
             id = FILTER_SORT,
@@ -70,6 +71,19 @@ class Ao3SearchSource @Inject constructor(
                 SearchFilterOptionSpec(id = SORT_LATEST, labelRes = R.string.search_filter_sort_new),
                 SearchFilterOptionSpec(id = SORT_UPDATED, labelRes = R.string.ao3_sort_updated),
             ),
+        ),
+        SearchFilterGroupSpec(
+            id = FILTER_LANGUAGE,
+            labelRes = R.string.ao3_facet_language,
+            options = listOf(
+                SearchFilterOptionSpec(
+                    id = Ao3Languages.ALL,
+                    labelRes = R.string.ao3_language_all,
+                    default = true,
+                ),
+            ) + Ao3Languages.options.map { option ->
+                SearchFilterOptionSpec(id = option.id, labelRes = option.labelRes)
+            },
         ),
     )
 
@@ -102,6 +116,7 @@ class Ao3SearchSource @Inject constructor(
             sortColumn = sortColumn,
             // 外壳的页码从 0 起，AO3 从 1 起
             page = page + 1,
+            extra = Ao3FacetParams.of(filters),
         ).map { (items, hasNext) ->
             SourcePage(items = items, hasNext = hasNext)
         }
@@ -109,6 +124,8 @@ class Ao3SearchSource @Inject constructor(
 
     companion object {
         const val FILTER_SORT = "sort"
+
+        const val FILTER_LANGUAGE = com.piku.client.core.source.SourceSearch.FILTER_LANGUAGE
 
         /** 站内搜索表单的默认排序（相关性） */
         const val SORT_BEST_MATCH = "_score"

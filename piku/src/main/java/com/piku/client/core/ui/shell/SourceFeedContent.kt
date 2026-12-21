@@ -313,6 +313,8 @@ internal fun SourceFeedContent(
                             feeds = state.feeds,
                             selectedFeedId = state.feedId,
                             filters = activeFilters,
+                            facetGroups = currentFacets,
+                            facetChoices = state.facetChoices,
                             // 圈层段：有订阅才显示折叠条；空 = 还没订阅（引导态另给入口）
                             scopes = state.scopes,
                             scopeLabels = state.scopeLabels,
@@ -452,6 +454,8 @@ private fun SummaryRow(
     feeds: List<SourceFeed>,
     selectedFeedId: String,
     filters: List<Pair<SourceFacetGroup, String>>,
+    facetGroups: List<SourceFacetGroup>,
+    facetChoices: Map<String, String>,
     scopes: List<SourceScope>,
     scopeLabels: Map<String, String>,
     activeScope: SourceScope?,
@@ -470,16 +474,19 @@ private fun SummaryRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (scopes.isNotEmpty()) {
-            ScopeFoldPill(
-                scopes = scopes,
-                labels = scopeLabels,
-                active = activeScope,
-                onPick = onPickScope,
-                onManage = onManageScopes,
-                dark = dark,
-            )
+            Box(Modifier.weight(1f)) {
+                ScopeFoldPill(
+                    scopes = scopes,
+                    labels = scopeLabels,
+                    active = activeScope,
+                    onPick = onPickScope,
+                    onManage = onManageScopes,
+                    dark = dark,
+                )
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
         }
-        Spacer(Modifier.weight(1f))
         SortPill(
             feeds = feeds.filter { !it.comingSoon },
             selectedId = selectedFeedId,
@@ -487,12 +494,13 @@ private fun SummaryRow(
             onPick = onPickSort,
             dark = dark,
         )
-        filters.forEach { entry ->
-            FilterPill(
-                group = entry.first,
-                chosenId = entry.second,
+        if (facetGroups.isNotEmpty()) {
+            FilterMenuPill(
+                groups = facetGroups,
+                choices = facetChoices,
+                active = filters,
                 onPick = onPickFilter,
-                onClear = onClearFilter,
+                onClear = { filters.forEach { (group, _) -> onClearFilter(group.id) } },
                 dark = dark,
             )
         }
@@ -641,58 +649,95 @@ private fun SortPill(
     }
 }
 
-/** 筛选生效中才出现的胶囊：描边（临时意图，地位低于排序），✕ 原地清除不进菜单 */
 @Composable
-private fun FilterPill(
-    group: SourceFacetGroup,
-    chosenId: String,
+private fun FilterMenuPill(
+    groups: List<SourceFacetGroup>,
+    choices: Map<String, String>,
+    active: List<Pair<SourceFacetGroup, String>>,
     onPick: (groupId: String, optionId: String) -> Unit,
-    onClear: (groupId: String) -> Unit,
+    onClear: () -> Unit,
     dark: Boolean,
 ) {
-    val chosenLabel = group.options.firstOrNull { it.id == chosenId }?.let { stringResource(it.labelRes) } ?: chosenId
     var menuOpen by remember { mutableStateOf(false) }
     var anchorHeightPx by remember { mutableIntStateOf(0) }
+    val shape = RoundedCornerShape(999.dp)
+    val activeLabels = active.map { (group, chosenId) ->
+        group.options.firstOrNull { it.id == chosenId }?.let { stringResource(it.labelRes) } ?: chosenId
+    }
+    val hasActive = activeLabels.isNotEmpty()
     Box(Modifier.onSizeChanged { anchorHeightPx = it.height }) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .border(1.dp, PikuColors.controlAccent, RoundedCornerShape(999.dp))
+                .widthIn(max = 140.dp)
+                .clip(shape)
+                .border(
+                    width = 1.dp,
+                    color = if (hasActive) PikuColors.controlAccent else PikuColors.border,
+                    shape = shape,
+                )
                 .clickable { menuOpen = true }
-                .padding(start = 11.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
+                .padding(
+                    start = 11.dp,
+                    end = if (hasActive) 5.dp else 7.dp,
+                    top = 5.dp,
+                    bottom = 5.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = chosenLabel,
-                color = PikuColors.controlAccent,
+                text = if (hasActive) {
+                    activeLabels.joinToString(" · ")
+                } else {
+                    stringResource(R.string.source_view_filter)
+                },
+                color = if (hasActive) PikuColors.controlAccent else PikuColors.textSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(Modifier.width(4.dp))
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = stringResource(R.string.ao3_scope_remove),
-                tint = PikuColors.textFaint,
-                modifier = Modifier
-                    .size(14.dp)
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() },
-                    ) { onClear(group.id) },
-            )
+            if (hasActive) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.search_filter_reset),
+                    tint = PikuColors.textFaint,
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() },
+                        ) { onClear() },
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = PikuColors.textFaint,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
         if (menuOpen) {
-            FacetMenuPopup(
-                options = group.options,
-                selectedId = chosenId,
+            val popupGroups = groups.map { group ->
+                group.options.map { option ->
+                    MenuPopupItem(
+                        label = stringResource(option.labelRes),
+                        selected = choices[group.id] == option.id,
+                        onClick = {
+                            menuOpen = false
+                            onPick(group.id, option.id)
+                        },
+                    )
+                }
+            }
+            MenuPopup(
+                groups = popupGroups,
                 dark = dark,
                 anchorHeightPx = anchorHeightPx,
-                onSelect = { optionId ->
-                    menuOpen = false
-                    onPick(group.id, optionId)
-                },
                 onDismiss = { menuOpen = false },
+                width = 196.dp,
             )
         }
     }

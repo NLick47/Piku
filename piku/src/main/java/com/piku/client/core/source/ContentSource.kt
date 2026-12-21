@@ -111,6 +111,7 @@ data class SourceWorkText(
     /** 标题/作者：深链进来时列表没带，详情页用它补全（列表点击时以已上屏的为准） */
     val title: String = "",
     val authorName: String = "",
+    val authorUser: String = "",
     val description: String = "",
     val tags: List<String> = emptyList(),
     /**

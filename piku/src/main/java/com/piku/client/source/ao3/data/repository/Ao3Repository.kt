@@ -10,6 +10,8 @@ import com.piku.client.source.ao3.data.remote.Ao3ListingParser
 import com.piku.client.source.ao3.data.remote.Ao3ScopeParams
 import com.piku.client.source.ao3.data.remote.Ao3TagPath
 import com.piku.client.source.ao3.data.remote.Ao3TagSearchParser
+import com.piku.client.source.ao3.data.remote.Ao3UserParser
+import com.piku.client.source.ao3.data.remote.Ao3UserPath
 import com.piku.client.source.ao3.data.remote.Ao3WorkParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -46,12 +48,13 @@ class Ao3Repository @Inject constructor(
         scope: SourceScope? = null,
     ): Result<Pair<List<Work>, Boolean>> = paceListing {
         val html = when {
-            user != null -> api.getUserWorks(user = user, page = page).string()
+            user != null -> api.getUserWorks(user = Ao3UserPath.encode(user), page = page).string()
             // 标签名进路径要转成站点的星号转义形态：显示名原样拼会 404
             tag != null -> api.getTagWorks(
                 tag = Ao3TagPath.of(tag),
                 page = page,
                 sortColumn = sortColumn,
+                extra = extra,
             ).string()
             else -> api.searchWorks(
                 query = query,
@@ -64,6 +67,18 @@ class Ao3Repository @Inject constructor(
             Ao3ListingParser.parse(html) to Ao3ListingParser.hasNextPage(html)
         }
     }
+
+    suspend fun userProfile(user: String): Result<Ao3UserParser.Ao3UserProfile> =
+        paceListing {
+            val html = api.getUserProfile(Ao3UserPath.encode(user)).string()
+            withContext(Dispatchers.Default) { Ao3UserParser.parseProfile(html, user) }
+        }.onFailure { Log.w(TAG, "ao3 user profile failed: $it") }
+
+    suspend fun userWorks(user: String, page: Int): Result<Ao3UserParser.Ao3UserWorks> =
+        paceListing {
+            val html = api.getUserWorks(Ao3UserPath.encode(user), page = page).string()
+            withContext(Dispatchers.Default) { Ao3UserParser.parseWorks(html) }
+        }.onFailure { Log.w(TAG, "ao3 user works failed: $it") }
 
     /**
      * 作品详情。[full] = true 走 `view_full_work=true` 一页取全部章节（阅读用）；

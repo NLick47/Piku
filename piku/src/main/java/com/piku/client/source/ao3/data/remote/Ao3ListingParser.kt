@@ -114,7 +114,8 @@ object Ao3ListingParser {
         }
         // AO3 的作者是用户名（字符串），没有数字 id。本地收藏/历史要求 Long，
         // 用用户名 hashCode 兜一个稳定 id——同一作者在任何列表里都拿到同一个值。
-        val authorId = authorMatch?.groupValues?.get(1)?.hashCode()?.toLong()?.and(0x7fffffffL)
+        val authorUser = authorMatch?.groupValues?.get(1).orEmpty()
+        val authorId = authorUser.hashCode().toLong().and(0x7fffffffL).takeIf { authorUser.isNotBlank() }
             ?: 0L
 
         // 同人只取 h5 里的标签文本：整段剥标签会把读屏用的 "Fandoms:" 也带进来
@@ -159,6 +160,7 @@ object Ao3ListingParser {
             summary = summary,
             tags = tags,
             likes = kudos,
+            authorUser = authorUser,
         )
     }
 

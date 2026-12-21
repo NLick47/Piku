@@ -46,9 +46,12 @@ class Ao3ScopesPopularTest {
             page: Int,
             sortColumn: String?,
             sortDirection: String,
+            extra: Map<String, String>,
         ): ResponseBody = error("榜单不该走标签作品")
 
         override suspend fun getUserWorks(user: String, page: Int): ResponseBody = error("榜单不该走用户作品")
+
+        override suspend fun getUserProfile(user: String): ResponseBody = error("榜单不该走用户资料")
 
         override suspend fun getWorkBookmarks(id: Long): ResponseBody = error("榜单不该走书签")
         override suspend fun ownBookmarks(

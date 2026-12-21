@@ -34,6 +34,7 @@ class Ao3SearchSourceTest {
             page: Int,
             sortColumn: String?,
             sortDirection: String,
+            extra: Map<String, String>,
         ): ResponseBody {
             tagWorkCalls += Triple(tag, page, sortColumn)
             return html.toResponseBody("text/html".toMediaType())
@@ -53,6 +54,8 @@ class Ao3SearchSourceTest {
         ): ResponseBody = error("检索不该走作品列表")
 
         override suspend fun getUserWorks(user: String, page: Int): ResponseBody = error("检索不该走用户作品")
+
+        override suspend fun getUserProfile(user: String): ResponseBody = error("检索不该走用户资料")
 
         override suspend fun getWorkBookmarks(id: Long): ResponseBody = error("检索不该走书签")
         override suspend fun ownBookmarks(

@@ -49,6 +49,7 @@ import com.piku.client.source.poipiku.ui.login.PoipikuWebLoginScreen
 import com.piku.client.source.poipiku.ui.login.RegisterScreen
 import com.piku.client.source.poipiku.ui.myposts.MyPostsScreen
 import com.piku.client.source.pixiv.ui.login.PixivLoginScreen
+import com.piku.client.source.ao3.ui.author.Ao3AuthorScreen
 import com.piku.client.source.ao3.ui.login.Ao3LoginScreen
 import com.piku.client.core.ui.novelcache.NovelCacheReaderScreen
 import com.piku.client.core.ui.novelcache.NovelCacheScreen
@@ -87,6 +88,8 @@ object Routes {
     const val USER_WORKS = "user_works/{userId}?userName={userName}"
     const val MY_POSTS = "my_posts/{userId}?userName={userName}"
 
+    const val AO3_AUTHOR = "ao3_author/{user}?name={name}"
+
     const val AUTHOR_PROFILE = "author/{source}/{userId}?userName={userName}"
     const val EDIT_POST = "edit_post/{workId}"
     const val SEARCH = "search/{keyword}?tag={tag}&source={source}"
@@ -116,6 +119,9 @@ object Routes {
 
     fun authorProfile(source: WorkSource, userId: Long, userName: String = "") =
         "author/${source.name}/$userId?userName=${Uri.encode(userName)}"
+
+    fun ao3Author(user: String, name: String = "") =
+        "ao3_author/${Uri.encode(user)}?name=${Uri.encode(name)}"
 
     fun myPosts(userId: Long, userName: String = "") =
         "my_posts/$userId?userName=${Uri.encode(userName)}"
@@ -279,7 +285,13 @@ fun AppNavHost(
     val openAuthorOfWork: (Work) -> Unit = { work ->
         when (val open = sourceOpen.authorPage(work)) {
             SourceAuthorOpen.NativeDetail, SourceAuthorOpen.NativeProfile ->
-                openAuthor(work.source, work.authorId, work.authorName)
+                if (work.source == WorkSource.AO3 && work.authorUser.isNotBlank()) {
+                    navController.navigate(Routes.ao3Author(work.authorUser, work.authorName)) {
+                        launchSingleTop = true
+                    }
+                } else {
+                    openAuthor(work.source, work.authorId, work.authorName)
+                }
             is SourceAuthorOpen.External -> openExternal(open.url)
             null -> Unit
         }
@@ -513,6 +525,22 @@ fun AppNavHost(
                     },
                     onManageClick = { uid, name ->
                         navController.navigate(Routes.myPosts(uid, name))
+                    },
+                )
+            }
+        }
+        composable(
+            route = Routes.AO3_AUTHOR,
+            arguments = listOf(
+                navArgument("user") { type = NavType.StringType },
+                navArgument("name") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) {
+            ProvideNavSharedScope(sharedScope, this) {
+                Ao3AuthorScreen(
+                    onBack = safePopBack,
+                    onWorkClick = { work: Work ->
+                        openWork(work)
                     },
                 )
             }

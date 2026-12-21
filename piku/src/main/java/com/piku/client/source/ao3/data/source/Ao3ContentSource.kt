@@ -15,10 +15,12 @@ import com.piku.client.core.source.SourceFacetStyle
 import com.piku.client.core.source.SourceFeed
 import com.piku.client.core.source.SourcePage
 import com.piku.client.core.source.SourceScope
+import com.piku.client.core.source.SourceSearch
 import com.piku.client.core.source.SourceWorkOpen
 import com.piku.client.core.source.SourceWorkPage
 import com.piku.client.core.source.SourceWorkText
 import com.piku.client.source.ao3.data.remote.Ao3FacetParams
+import com.piku.client.source.ao3.data.remote.Ao3Languages
 import com.piku.client.source.ao3.data.remote.Ao3ScopeParams
 import com.piku.client.source.ao3.data.repository.Ao3Repository
 import javax.inject.Inject
@@ -44,7 +46,6 @@ class Ao3ContentSource @Inject constructor(
     /** 排序与筛选收进列表首行的摘要控件：圈层式首页把纵向空间让给作品 */
     override val compactControls = true
 
-    /** 圈层内只保留最硬的收窄需求：不追坑。字数卡片上直接可见，分级有徽标，都不占位置 */
     override val facets = listOf(
         SourceFacetGroup(
             id = FACET_COMPLETE,
@@ -55,6 +56,16 @@ class Ao3ContentSource @Inject constructor(
                 SourceFacet(id = COMPLETE_YES, labelRes = R.string.ao3_complete_yes),
                 SourceFacet(id = COMPLETE_NO, labelRes = R.string.ao3_complete_no),
             ),
+        ),
+        SourceFacetGroup(
+            id = FACET_LANGUAGE,
+            style = SourceFacetStyle.Dropdown,
+            labelRes = R.string.ao3_facet_language,
+            options = listOf(
+                SourceFacet(id = LANGUAGE_ALL, labelRes = R.string.ao3_language_all, selectedByDefault = true),
+            ) + Ao3Languages.options.map { option ->
+                SourceFacet(id = option.id, labelRes = option.labelRes)
+            },
         ),
     )
 
@@ -86,12 +97,8 @@ class Ao3ContentSource @Inject constructor(
     override fun webUrl(work: Work): String =
         "https://archiveofourown.org/works/${work.id}"
 
-    /**
-     * 作者区不可点。AO3 的作者页 URL 要用 URL 里的 username（`/users/{user}/pseuds/{pseud}`），
-     * 而 Work 上只有展示用的笔名——笔名与 username 可以不同，拿笔名拼 URL 会指向别人的
-     * 页面（甚至 404）。要能点需要在 Work 上带 username 字段，后续再扩。
-     */
-    override fun authorPage(work: Work): SourceAuthorOpen? = null
+    override fun authorPage(work: Work): SourceAuthorOpen? =
+        if (work.authorUser.isNotBlank()) SourceAuthorOpen.NativeDetail else null
 
     override val authorPageStyle: AuthorPageStyle = AuthorPageStyle.Works
 
@@ -105,6 +112,7 @@ class Ao3ContentSource @Inject constructor(
             SourceWorkText(
                 title = detail.title,
                 authorName = detail.authorName,
+                authorUser = detail.authorUser,
                 description = detail.summary,
                 tags = buildList {
                     // 按 AO3 作品页自己的展示顺序铺标签流：分级/警告/分类/同人/关系/角色/自由标签
@@ -178,5 +186,8 @@ class Ao3ContentSource @Inject constructor(
         const val COMPLETE_ALL = "all"
         const val COMPLETE_YES = "yes"
         const val COMPLETE_NO = "no"
+
+        const val FACET_LANGUAGE = SourceSearch.FILTER_LANGUAGE
+        const val LANGUAGE_ALL = Ao3Languages.ALL
     }
 }

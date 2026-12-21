@@ -75,6 +75,7 @@ internal fun NovelDetailContent(
     onTagClick: (String) -> Unit,
     onToggleCustomTag: (String) -> Unit,
     onAuthorClick: () -> Unit,
+    authorClickable: Boolean = true,
     isFavorite: Boolean,
     cloudSynced: Boolean,
     onBookmarkToggle: () -> Unit,
@@ -154,6 +155,7 @@ internal fun NovelDetailContent(
             followSending = followSending,
             followQuiet = followQuiet,
             onFollowClick = onFollowClick,
+            authorClickable = authorClickable,
         )
         if (statusRes != 0) {
             Spacer(Modifier.height(8.dp))

@@ -388,13 +388,14 @@ internal fun AuthorLine(
     followSending: Boolean,
     followQuiet: Boolean = false,
     onFollowClick: () -> Unit,
+    authorClickable: Boolean = true,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onAuthorClick)
+            .clickable(enabled = authorClickable, onClick = onAuthorClick)
             .padding(vertical = 4.dp),
     ) {
         if (!detail.authorAvatarUrl.isNullOrBlank()) {
@@ -430,12 +431,14 @@ internal fun AuthorLine(
             }
         }
         // 可进主页的提示：只有名字带箭头，右侧的关注仍是它自己的按钮
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = null,
-            tint = PikuColors.textFaint,
-            modifier = Modifier.size(16.dp),
-        )
+        if (authorClickable) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = PikuColors.textFaint,
+                modifier = Modifier.size(16.dp),
+            )
+        }
         // 关注按钮：与 pixiv 本家同位（作者行右侧）；未登录时整颗不出现
         if (showFollow) {
             Spacer(Modifier.width(10.dp))

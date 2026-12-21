@@ -410,7 +410,11 @@ internal fun SearchFilterSheet(
     dark: Boolean,
 ) {
     var draft by remember { mutableStateOf(selected) }
-    val commonIds = setOf(com.piku.client.core.source.SourceSearch.FILTER_KIND, "sort")
+    val commonIds = setOf(
+        com.piku.client.core.source.SourceSearch.FILTER_KIND,
+        "sort",
+        com.piku.client.core.source.SourceSearch.FILTER_LANGUAGE,
+    )
     val commonGroups = groups.filter { it.id in commonIds }
     val advancedGroups = groups.filterNot { it.id in commonIds }
     var expanded by remember { mutableStateOf(false) }

@@ -32,4 +32,5 @@ data class Work(
     val tags: List<String> = emptyList(),
     /** 点赞数（AO3 的 kudos）；0 = 该源不给或确实为零，卡片不显示 */
     val likes: Int = 0,
+    val authorUser: String = "",
 )

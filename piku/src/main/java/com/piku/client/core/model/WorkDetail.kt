@@ -5,6 +5,7 @@ data class WorkDetail(
     val description: String = "",
     val authorName: String,
     val authorAvatarUrl: String,
+    val authorUser: String = "",
     val authorProfile: String = "",
     val categoryCd: Int,
     val categoryName: String,

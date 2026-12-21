@@ -53,10 +53,14 @@ class Ao3ContentBackupTest {
             page: Int,
             sortColumn: String?,
             sortDirection: String,
+            extra: Map<String, String>,
         ): ResponseBody = error("备份不该走标签作品接口")
 
         override suspend fun getUserWorks(user: String, page: Int): ResponseBody =
             error("备份不该走用户作品接口")
+
+        override suspend fun getUserProfile(user: String): ResponseBody =
+            error("备份不该走用户资料接口")
 
         override suspend fun getWorkBookmarks(id: Long): ResponseBody = error("备份不该走书签")
         override suspend fun ownBookmarks(

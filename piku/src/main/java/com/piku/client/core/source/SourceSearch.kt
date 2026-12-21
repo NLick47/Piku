@@ -109,6 +109,9 @@ interface SourceSearch {
         const val KIND_ILLUST = "illust"
         const val KIND_MANGA = "manga"
         const val KIND_NOVEL = "novel"
+
+        const val FILTER_LANGUAGE = "language"
+        const val LANGUAGE_ALL = "all"
     }
 }
 

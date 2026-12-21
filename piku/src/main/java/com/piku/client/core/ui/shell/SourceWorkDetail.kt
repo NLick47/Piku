@@ -346,7 +346,10 @@ internal fun SourceWorkDetailScreen(
                     onReadClick = viewModel::openNovelReader,
                     onTagClick = onTagClick,
                     onToggleCustomTag = viewModel::toggleCustomTag,
-                    onAuthorClick = { onOpenAuthor(work) },
+                    onAuthorClick = {
+                        onOpenAuthor(work.copy(authorUser = detail.authorUser.ifBlank { work.authorUser }))
+                    },
+                    authorClickable = work.source != WorkSource.AO3 || detail.authorUser.isNotBlank(),
                     isFavorite = state.isFavorite,
                     cloudSynced = state.cloudSynced,
                     onBookmarkToggle = { viewModel.toggleFavorite() },
@@ -400,7 +403,9 @@ internal fun SourceWorkDetailScreen(
                     onTagClick = onTagClick,
                     customTags = state.customTags.toSet(),
                     onToggleCustomTag = viewModel::toggleCustomTag,
-                    onAuthorClick = { onOpenAuthor(work) },
+                    onAuthorClick = {
+                        onOpenAuthor(work.copy(authorUser = detail.authorUser.ifBlank { work.authorUser }))
+                    },
                     hasImageModel = state.hasImageModel,
                     imageTranslated = state.showTranslatedImage,
                     imageTranslatingPage = state.imageTranslatingPage,

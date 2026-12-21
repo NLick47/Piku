@@ -506,6 +506,7 @@ class SourceWorkDetailViewModel @Inject constructor(
                     // 深链进来件只有 id（列表没带标题/作者）：只补空位，不覆盖已上屏的值
                     title = base.title.ifBlank { text.title },
                     authorName = base.authorName.ifBlank { text.authorName },
+                    authorUser = text.authorUser,
                     description = text.description,
                     tags = text.tags,
                 ),

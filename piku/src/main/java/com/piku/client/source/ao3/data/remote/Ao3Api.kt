@@ -104,13 +104,18 @@ interface Ao3Api {
         @Query("page") page: Int = 1,
         @Query("work_search[sort_column]") sortColumn: String? = null,
         @Query("work_search[sort_direction]") sortDirection: String = "desc",
+        @QueryMap extra: Map<String, String> = emptyMap(),
     ): ResponseBody
 
-    /** 用户主页的作品列表 */
     @GET("users/{user}/works")
     suspend fun getUserWorks(
         @Path("user", encoded = true) user: String,
         @Query("page") page: Int = 1,
+    ): ResponseBody
+
+    @GET("users/{user}/profile")
+    suspend fun getUserProfile(
+        @Path("user", encoded = true) user: String,
     ): ResponseBody
 
     @GET("works/{id}/bookmarks")
