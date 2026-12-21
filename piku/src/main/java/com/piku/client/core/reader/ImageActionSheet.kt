@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.SaveAlt
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -69,8 +70,14 @@ fun ImageActionSheet(
     qqInstalled: Boolean,
     wechatIcon: Drawable?,
     qqIcon: Drawable?,
+    translateAvailable: Boolean,
+    translateLoading: Boolean,
+    translateEnabled: Boolean,
+    translateTranslated: Boolean,
+    translateShowingTranslation: Boolean,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
+    onTranslate: () -> Unit,
     onShareToWechat: () -> Unit,
     onShareToQQ: () -> Unit,
     onShareMore: () -> Unit,
@@ -94,6 +101,38 @@ fun ImageActionSheet(
     ) {
             // 标题行：下滑/点遮罩/返回键关闭，不再放关闭按钮
             PikuSheetTitle(text = stringResource(R.string.detail_share_title))
+
+            if (translateAvailable) {
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CardShape)
+                        .background(cardBg)
+                        .border(0.5.dp, cardBorder, CardShape),
+                ) {
+                    ActionRow(
+                        title = imageTranslateTitle(
+                            loading = translateLoading,
+                            translated = translateTranslated,
+                            showingTranslation = translateShowingTranslation,
+                        ),
+                        subtitle = null,
+                        iconBg = PikuColors.accent.copy(alpha = 0.1f),
+                        enabled = translateEnabled,
+                        trailingState = if (translateLoading) TrailingState.Loading else TrailingState.Chevron,
+                        onClick = { dismissAndThen(onTranslate) },
+                        leading = {
+                            Icon(
+                                imageVector = Icons.Outlined.Translate,
+                                contentDescription = null,
+                                tint = PikuColors.accent,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                    )
+                }
+            }
 
             // ---- 高频的保存置顶 ----
             Spacer(Modifier.height(12.dp))
@@ -262,6 +301,18 @@ private fun AppIconOrGlyph(icon: Drawable?, glyph: String, glyphColor: Color, de
 }
 
 @Composable
+private fun imageTranslateTitle(
+    loading: Boolean,
+    translated: Boolean,
+    showingTranslation: Boolean,
+): String = when {
+    loading -> stringResource(R.string.detail_image_translating)
+    translated && showingTranslation -> stringResource(R.string.detail_image_show_original)
+    translated -> stringResource(R.string.detail_image_show_translated)
+    else -> stringResource(R.string.detail_image_translate)
+}
+
+@Composable
 private fun SectionLabel(text: String) {
     Text(
         text = text,
@@ -370,8 +421,14 @@ fun ReaderImageActionSheet(
     qqInstalled: Boolean,
     wechatIcon: Drawable?,
     qqIcon: Drawable?,
+    translateAvailable: Boolean,
+    translateLoading: Boolean,
+    translateEnabled: Boolean,
+    translateTranslated: Boolean,
+    translateShowingTranslation: Boolean,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
+    onTranslate: () -> Unit,
     onSaveAll: () -> Unit,
     onShareToWechat: () -> Unit,
     onShareToQQ: () -> Unit,
@@ -414,6 +471,19 @@ fun ReaderImageActionSheet(
                     leading = { ReaderLeadingIcon(Icons.Outlined.SaveAlt) },
                     title = stringResource(R.string.detail_action_save_all, imageCount),
                     onClick = onSaveAll,
+                )
+            }
+            if (translateAvailable) {
+                ReaderActionRow(
+                    leading = { ReaderLeadingIcon(Icons.Outlined.Translate) },
+                    title = imageTranslateTitle(
+                        loading = translateLoading,
+                        translated = translateTranslated,
+                        showingTranslation = translateShowingTranslation,
+                    ),
+                    enabled = translateEnabled,
+                    loading = translateLoading,
+                    onClick = onTranslate,
                 )
             }
             ReaderActionRow(

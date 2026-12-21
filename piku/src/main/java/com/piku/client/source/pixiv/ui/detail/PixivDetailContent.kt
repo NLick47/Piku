@@ -146,11 +146,9 @@ internal fun PixivDetailContent(
     /** 已加入个人标签的标签名（PIXIV 那一份） */
     customTags: Set<String> = emptySet(),
     onToggleCustomTag: (String) -> Unit = {},
-    hasImageModel: Boolean = false,
     imageTranslated: Boolean = false,
     imageTranslatingPage: Int? = null,
     translatedImages: Map<Int, Bitmap> = emptyMap(),
-    onImageTranslateClick: ((Int) -> Unit)? = null,
     onPageChanged: ((Int) -> Unit)? = null,
     showTranslation: Boolean = false,
     translating: Boolean = false,
@@ -218,11 +216,9 @@ internal fun PixivDetailContent(
                     onPasswordSubmit = {},
                     passwordLoading = false,
                     onOpenNovelReader = {},
-                    hasImageModel = hasImageModel,
                     imageTranslated = imageTranslated,
                     imageTranslatingPage = imageTranslatingPage,
                     translatedImages = translatedImages,
-                    onImageTranslateClick = onImageTranslateClick,
                     onPageChanged = onPageChanged,
                 )
             }

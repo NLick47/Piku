@@ -406,11 +406,9 @@ internal fun SourceWorkDetailScreen(
                     onAuthorClick = {
                         onOpenAuthor(work.copy(authorUser = detail.authorUser.ifBlank { work.authorUser }))
                     },
-                    hasImageModel = state.hasImageModel,
                     imageTranslated = state.showTranslatedImage,
                     imageTranslatingPage = state.imageTranslatingPage,
                     translatedImages = state.translatedImages,
-                    onImageTranslateClick = viewModel::onImageTranslateClick,
                     onPageChanged = viewModel::onImagePageChanged,
                     showTranslation = state.showTranslationAll,
                     translating = state.translating,
@@ -463,6 +461,15 @@ internal fun SourceWorkDetailScreen(
             val shareMore = {
                 if (imageActionPage >= 0) viewModel.shareImage(imageActionPage, null)
             }
+            val translateAction = {
+                val page = imageActionPage
+                imageActionPage = -1
+                if (page >= 0) viewModel.onImageTranslateClick(page)
+            }
+            val translateLoading = state.imageTranslatingPage == imageActionPage
+            val translateEnabled = state.imageTranslatingPage == null
+            val translateTranslated = state.translatedImages.containsKey(imageActionPage)
+            val translateShowing = state.showTranslatedImage
             if (viewerPage >= 0) {
                 ReaderImageActionSheet(
                     imageCount = state.pages.size,
@@ -472,8 +479,14 @@ internal fun SourceWorkDetailScreen(
                     qqInstalled = qqInstalled,
                     wechatIcon = wechatIcon,
                     qqIcon = qqIcon,
+                    translateAvailable = state.hasImageModel,
+                    translateLoading = translateLoading,
+                    translateEnabled = translateEnabled,
+                    translateTranslated = translateTranslated,
+                    translateShowingTranslation = translateShowing,
                     onDismiss = dismissAction,
                     onSave = saveAction,
+                    onTranslate = translateAction,
                     onSaveAll = saveAllAction,
                     onShareToWechat = shareWechat,
                     onShareToQQ = shareQq,
@@ -489,8 +502,14 @@ internal fun SourceWorkDetailScreen(
                     qqInstalled = qqInstalled,
                     wechatIcon = wechatIcon,
                     qqIcon = qqIcon,
+                    translateAvailable = state.hasImageModel,
+                    translateLoading = translateLoading,
+                    translateEnabled = translateEnabled,
+                    translateTranslated = translateTranslated,
+                    translateShowingTranslation = translateShowing,
                     onDismiss = dismissAction,
                     onSave = saveAction,
+                    onTranslate = translateAction,
                     onShareToWechat = shareWechat,
                     onShareToQQ = shareQq,
                     onShareMore = shareMore,

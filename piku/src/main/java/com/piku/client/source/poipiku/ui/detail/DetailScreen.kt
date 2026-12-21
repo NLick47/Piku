@@ -380,11 +380,9 @@ fun DetailScreen(
                     customTags = state.customTags.toSet(),
                     onToggleCustomTag = viewModel::toggleCustomTag,
                     onOpenNovelReader = { viewModel.setNovelReaderOpen(true) },
-                    hasImageModel = state.hasImageModel,
                     imageTranslated = state.showTranslatedImage,
                     imageTranslatingPage = state.imageTranslatingPage,
                     translatedImages = state.translatedImages,
-                    onImageTranslateClick = { page -> viewModel.onImageTranslateClick(page) },
                     onPageChanged = { page -> viewModel.onImagePageChanged(page) },
                     showTranslation = state.showTranslationAll,
                     translating = state.translating,
@@ -393,8 +391,6 @@ fun DetailScreen(
                     showTranslatedTags = state.showTranslatedTags,
                     tagsTranslating = state.tagsTranslating,
                     onToggleTagsTranslation = viewModel::onToggleTagsTranslation,
-                    autoExpandImageHint = state.imageHintVisible,
-                    onImageHintShown = viewModel::consumeImageHint,
                     onGateAction = viewModel::onUnlockRestriction,
                     gateLoading = state.enablingAdultContent || state.followSending,
                     restrictionReason = state.restrictionReason,
@@ -642,6 +638,15 @@ fun DetailScreen(
             val shareMore = {
                 if (imageActionPage >= 0) viewModel.shareImage(imageActionPage, null)
             }
+            val translateAction = {
+                val page = imageActionPage
+                imageActionPage = -1
+                if (page >= 0) viewModel.onImageTranslateClick(page)
+            }
+            val translateLoading = state.imageTranslatingPage == imageActionPage
+            val translateEnabled = state.imageTranslatingPage == null
+            val translateTranslated = state.translatedImages.containsKey(imageActionPage)
+            val translateShowing = state.showTranslatedImage
             if (viewerPage >= 0) {
                 ReaderImageActionSheet(
                     imageCount = imageCount,
@@ -651,8 +656,14 @@ fun DetailScreen(
                     qqInstalled = qqInstalled,
                     wechatIcon = wechatIcon,
                     qqIcon = qqIcon,
+                    translateAvailable = state.hasImageModel,
+                    translateLoading = translateLoading,
+                    translateEnabled = translateEnabled,
+                    translateTranslated = translateTranslated,
+                    translateShowingTranslation = translateShowing,
                     onDismiss = dismissAction,
                     onSave = saveAction,
+                    onTranslate = translateAction,
                     onSaveAll = saveAllAction,
                     onShareToWechat = shareWechat,
                     onShareToQQ = shareQq,
@@ -668,8 +679,14 @@ fun DetailScreen(
                     qqInstalled = qqInstalled,
                     wechatIcon = wechatIcon,
                     qqIcon = qqIcon,
+                    translateAvailable = state.hasImageModel,
+                    translateLoading = translateLoading,
+                    translateEnabled = translateEnabled,
+                    translateTranslated = translateTranslated,
+                    translateShowingTranslation = translateShowing,
                     onDismiss = dismissAction,
                     onSave = saveAction,
+                    onTranslate = translateAction,
                     // 分享行不预关面板：保持打开显示 loading，LaunchedEffect 拉起分享后才关
                     onShareToWechat = shareWechat,
                     onShareToQQ = shareQq,

@@ -46,10 +46,8 @@ import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -104,7 +102,6 @@ import com.piku.client.core.data.ThumbnailResolver
 import com.piku.client.core.model.WorkDetail
 import com.piku.client.core.model.TranslatedFields
 import com.piku.client.core.model.RestrictionReason
-import com.piku.client.core.ui.common.ExpandableIconAction
 import com.piku.client.core.ui.common.isAnimatedImage
 import com.piku.client.source.poipiku.ui.common.localizedCategoryName
 import com.piku.client.core.ui.common.rememberAnimatedImage
@@ -115,12 +112,8 @@ import com.piku.client.core.ui.theme.OverlayBorder
 import com.piku.client.core.ui.theme.OverlayScrim
 import com.piku.client.core.ui.theme.OverlayScrimHeavy
 import com.piku.client.core.ui.theme.OverlayScrimFaint
-import com.piku.client.core.ui.theme.OverlayScrimLight
-import com.piku.client.core.ui.theme.OverlayTipDark
 import com.piku.client.core.ui.theme.OverlayTipLight
 import com.piku.client.core.ui.theme.PikuColors
-import com.piku.client.core.ui.theme.TranslateActiveBlue
-import com.piku.client.core.ui.theme.TranslateActiveBlueTint
 import com.piku.client.core.ui.theme.ViewerBackgroundDark
 import kotlin.math.roundToInt
 
@@ -147,8 +140,6 @@ private const val PASSWORD_HEIGHT_DP = 220
 private const val GATE_HEIGHT_DP = 220
 /** 小说预览高度：正文全文流入，限高卡片内可滚动阅读 */
 private const val NOVEL_PREVIEW_HEIGHT_DP = 480
-/** 首次进入时，图片翻译按钮自动展开文字的停留时间：比普通点击反馈久，留出看清的余裕 */
-private const val IMAGE_HINT_EXPAND_MILLIS = 5_000L
 
 private val POIPIKU_WORK_REGEX = Regex("""https?://poipiku\.com/(\d+)/(\d+)\.html""")
 
@@ -210,11 +201,9 @@ internal fun DetailContent(
     customTags: Set<String>,
     onToggleCustomTag: (String) -> Unit,
     onOpenNovelReader: () -> Unit,
-    hasImageModel: Boolean = false,
     imageTranslated: Boolean = false,
     imageTranslatingPage: Int? = null,
     translatedImages: Map<Int, android.graphics.Bitmap> = emptyMap(),
-    onImageTranslateClick: ((Int) -> Unit)? = null,
     onPageChanged: ((Int) -> Unit)? = null,
     showTranslation: Boolean = false,
     translating: Boolean = false,
@@ -225,10 +214,6 @@ internal fun DetailContent(
     showTranslatedTags: Boolean = false,
     tagsTranslating: Boolean = false,
     onToggleTagsTranslation: () -> Unit = {},
-    /** 首次进入时，图区的图片翻译按钮自动展开一次文字说明 */
-    autoExpandImageHint: Boolean = false,
-    /** 提示真的展开出来时回调，供外部消耗「已展示过」的一次性标记 */
-    onImageHintShown: () -> Unit = {},
     /** 该页有图成功上屏：把 painter 交出去，看图器拿它当零延迟垫底 */
     onImageShown: ((Int, Painter) -> Unit)? = null,
     /** 受限门卡主按钮：LOGIN→去登录，ADULT→一键开启 R-18 显示，FOLLOW→浏览器打开 */
@@ -280,14 +265,10 @@ internal fun DetailContent(
                 onOpenNovelReader = onOpenNovelReader,
                 cacheState = cacheState,
                 onCacheAction = onCacheAction,
-                hasImageModel = hasImageModel,
                 imageTranslated = imageTranslated,
                 imageTranslatingPage = imageTranslatingPage,
                 translatedImages = translatedImages,
-                onImageTranslateClick = onImageTranslateClick,
                 onPageChanged = onPageChanged,
-                autoExpandImageHint = autoExpandImageHint,
-                onImageHintShown = onImageHintShown,
                 onImageShown = onImageShown,
             )
         }
@@ -681,16 +662,10 @@ internal fun ImagePager(
     onOpenNovelReader: () -> Unit,
     cacheState: NovelCacheUiState = NovelCacheUiState.Hidden,
     onCacheAction: (NovelCacheAction) -> Unit = {},
-    hasImageModel: Boolean = false,
     imageTranslated: Boolean = false,
     imageTranslatingPage: Int? = null,
     translatedImages: Map<Int, android.graphics.Bitmap> = emptyMap(),
-    onImageTranslateClick: ((Int) -> Unit)? = null,
     onPageChanged: ((Int) -> Unit)? = null,
-    /** 首次进入时，图片翻译按钮自动展开一次文字说明 */
-    autoExpandImageHint: Boolean = false,
-    /** 提示真的展开出来时回调，供外部消耗「已展示过」的一次性标记 */
-    onImageHintShown: () -> Unit = {},
     /** 该页有图成功上屏：把 painter 交出去（pixiv 详情拿它给看图器当零延迟垫底） */
     onImageShown: ((Int, Painter) -> Unit)? = null,
 ) {
@@ -948,6 +923,28 @@ internal fun ImagePager(
                     }
                 }
             }
+            if (imageTranslatingPage == pagerState.currentPage) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(OverlayScrimHeavy)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.detail_image_translating),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
             // 角标与按钮一律锚在卡片四角，不跟着图片尺寸走：
             // 图区高度刚固定下来，浮层再随图片高度浮动就等于白固定了。
             // append 未到时不显示：此刻页数只有主图这一张，会从 1/1 跳到 1/12；
@@ -996,50 +993,6 @@ internal fun ImagePager(
                         fontSize = 11.sp,
                     )
                 }
-            }
-            if (hasImageModel && onImageTranslateClick != null) {
-                val isCurrentPageTranslating = imageTranslatingPage == pagerState.currentPage
-                ExpandableIconAction(
-                    label = stringResource(R.string.detail_image_translate),
-                    dark = dark,
-                    onClick = { onImageTranslateClick(pagerState.currentPage) },
-                    enabled = !isCurrentPageTranslating,
-                    autoExpand = autoExpandImageHint,
-                    onAutoExpandShown = onImageHintShown,
-                    expandDurationMillis = IMAGE_HINT_EXPAND_MILLIS,
-                    containerColor = when {
-                        isCurrentPageTranslating -> OverlayScrimHeavy
-                        imageTranslated -> TranslateActiveBlueTint
-                        dark -> OverlayScrim
-                        else -> OverlayScrimLight
-                    },
-                    // 展开时把底色压到近实色：文字是压在图片上的，半透明底会读不清
-                    expandedContainerColor = if (dark) OverlayTipDark else OverlayTipLight,
-                    height = 28.dp,
-                    horizontalPadding = 6.dp,
-                    loading = isCurrentPageTranslating,
-                    loadingLabel = stringResource(R.string.detail_translating),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp),
-                    icon = {
-                        if (isCurrentPageTranslating) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = if (dark) Color.White else TranslateActiveBlue,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.PhotoLibrary,
-                                contentDescription = stringResource(R.string.detail_image_translate),
-                                tint = if (imageTranslated) TranslateActiveBlue
-                                else PikuColors.textPrimary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    },
-                )
             }
         }
     }
