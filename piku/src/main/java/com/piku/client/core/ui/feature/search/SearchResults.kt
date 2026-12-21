@@ -65,6 +65,7 @@ import com.piku.client.core.model.FollowUser
 import com.piku.client.core.model.TagCard
 import com.piku.client.core.model.WorkKey
 import com.piku.client.core.source.SourceListLayout
+import com.piku.client.core.source.SourceUserMatch
 import com.piku.client.core.model.WorkKind
 import com.piku.client.core.model.key
 import com.piku.client.core.model.Work
@@ -902,77 +903,163 @@ internal fun UsersTabContent(
     onLoadMore: () -> Unit,
     onRetryLoadMore: () -> Unit,
     onUserClick: (FollowUser) -> Unit,
+    onNamedUserClick: (SourceUserMatch.NamedUser) -> Unit,
     onToggleFollow: (Long) -> Unit,
 ) {
-    when {
-        state.usersNeedLogin -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                LoginPrompt(
-                    message = stringResource(R.string.search_users_login),
-                    onLogin = onLoginClick,
-                    dark = dark,
-                )
-            }
-        }
-        state.usersLoading && state.users.isEmpty() -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                LoaderDots(dark = dark)
-            }
-        }
-        state.usersErrorRes != null && state.users.isEmpty() -> {
-            SearchErrorState(errorRes = state.usersErrorRes, onRetry = onRetry, dark = dark)
-        }
-        // 本源不提供用户检索：说清"不支持"，别用通用空态说成"没找到"
-        state.usersUnsupported -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Outlined.People,
-                        contentDescription = null,
-                        tint = PikuColors.textFaint,
-                        modifier = Modifier.size(32.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.search_users_unsupported,
-                            stringResource(state.source.labelRes()),
-                        ),
-                        color = PikuColors.textSecondary,
-                        fontSize = 14.sp,
-                        lineHeight = 22.sp,
-                    )
-                }
-            }
-        }
-        state.users.isEmpty() -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Outlined.People,
-                        contentDescription = null,
-                        tint = PikuColors.textFaint,
-                        modifier = Modifier.size(32.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.search_users_empty),
-                        color = PikuColors.textSecondary,
-                        fontSize = 14.sp,
-                        lineHeight = 22.sp,
-                    )
-                }
-            }
-        }
-        else -> {
-            SearchUserList(
+    val hasIdMatches = state.userIdMatches.isNotEmpty()
+    val idLoading = state.userIdMatchesLoading
+    Column(Modifier.fillMaxSize()) {
+        if (hasIdMatches || idLoading) {
+            UserIdMatchSection(
                 state = state,
                 dark = dark,
                 onUserClick = onUserClick,
+                onNamedUserClick = onNamedUserClick,
                 onToggleFollow = onToggleFollow,
-                onLoadMore = onLoadMore,
-                onRetryLoadMore = onRetryLoadMore,
             )
+        }
+        Box(Modifier.weight(1f)) {
+            when {
+                hasIdMatches || idLoading -> {
+                    if (state.users.isNotEmpty()) {
+                        SearchUserList(
+                            state = state,
+                            dark = dark,
+                            onUserClick = onUserClick,
+                            onToggleFollow = onToggleFollow,
+                            onLoadMore = onLoadMore,
+                            onRetryLoadMore = onRetryLoadMore,
+                        )
+                    }
+                }
+                state.usersNeedLogin -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        LoginPrompt(
+                            message = stringResource(R.string.search_users_login),
+                            onLogin = onLoginClick,
+                            dark = dark,
+                        )
+                    }
+                }
+                state.usersLoading && state.users.isEmpty() -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        LoaderDots(dark = dark)
+                    }
+                }
+                state.usersErrorRes != null && state.users.isEmpty() -> {
+                    SearchErrorState(errorRes = state.usersErrorRes, onRetry = onRetry, dark = dark)
+                }
+                // 本源不提供用户检索：说清"不支持"，别用通用空态说成"没找到"
+                state.usersUnsupported -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Outlined.People,
+                                contentDescription = null,
+                                tint = PikuColors.textFaint,
+                                modifier = Modifier.size(32.dp),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.search_users_unsupported,
+                                    stringResource(state.source.labelRes()),
+                                ),
+                                color = PikuColors.textSecondary,
+                                fontSize = 14.sp,
+                                lineHeight = 22.sp,
+                            )
+                        }
+                    }
+                }
+                state.users.isEmpty() -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Outlined.People,
+                                contentDescription = null,
+                                tint = PikuColors.textFaint,
+                                modifier = Modifier.size(32.dp),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = stringResource(R.string.search_users_empty),
+                                color = PikuColors.textSecondary,
+                                fontSize = 14.sp,
+                                lineHeight = 22.sp,
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    SearchUserList(
+                        state = state,
+                        dark = dark,
+                        onUserClick = onUserClick,
+                        onToggleFollow = onToggleFollow,
+                        onLoadMore = onLoadMore,
+                        onRetryLoadMore = onRetryLoadMore,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UserIdMatchSection(
+    state: SearchUiState,
+    dark: Boolean,
+    onUserClick: (FollowUser) -> Unit,
+    onNamedUserClick: (SourceUserMatch.NamedUser) -> Unit,
+    onToggleFollow: (Long) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+    ) {
+        if (state.userIdMatches.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.search_id_match),
+                color = PikuColors.textSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                state.userIdMatches.forEach { match ->
+                    when (match) {
+                        is SourceUserMatch.Account -> {
+                            val user = match.user
+                            SearchUserRow(
+                                user = user,
+                                followed = state.followOverrides[user.userId] ?: user.followed,
+                                followSending = user.userId in state.followPendingIds,
+                                dark = dark,
+                                onClick = { onUserClick(user) },
+                                onToggleFollow = { onToggleFollow(user.userId) },
+                            )
+                        }
+                        is SourceUserMatch.NamedUser -> {
+                            SearchNamedUserRow(
+                                match = match,
+                                dark = dark,
+                                onClick = { onNamedUserClick(match) },
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (state.userIdMatchesLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                LoaderDots(dark = dark)
+            }
         }
     }
 }
@@ -1061,6 +1148,49 @@ private fun SearchUserRow(
     onToggleFollow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    SearchUserCard(
+        avatarUrl = user.avatarUrl,
+        name = user.name,
+        subtitle = "ID: ${user.userId}",
+        dark = dark,
+        onClick = onClick,
+        modifier = modifier,
+    ) {
+        FollowPillButton(
+            followed = followed,
+            refollow = false,
+            sending = followSending,
+            dark = dark,
+            onClick = onToggleFollow,
+        )
+    }
+}
+
+@Composable
+private fun SearchNamedUserRow(
+    match: SourceUserMatch.NamedUser,
+    dark: Boolean,
+    onClick: () -> Unit,
+) {
+    SearchUserCard(
+        avatarUrl = match.avatarUrl,
+        name = match.displayName,
+        subtitle = "@${match.username}",
+        dark = dark,
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun SearchUserCard(
+    avatarUrl: String?,
+    name: String,
+    subtitle: String,
+    dark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     val shape = RoundedCornerShape(20.dp)
     GlassCard(
         dark = dark,
@@ -1075,11 +1205,11 @@ private fun SearchUserRow(
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            UserAvatar(avatarUrl = user.avatarUrl, onClick = onClick, dark = dark, size = 48.dp)
+            UserAvatar(avatarUrl = avatarUrl, onClick = onClick, dark = dark, size = 48.dp)
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = user.name,
+                    text = name,
                     color = PikuColors.textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
@@ -1087,21 +1217,17 @@ private fun SearchUserRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "ID: ${user.userId}",
+                    text = subtitle,
                     color = PikuColors.textFaint,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            FollowPillButton(
-                followed = followed,
-                refollow = false,
-                sending = followSending,
-                dark = dark,
-                onClick = onToggleFollow,
-            )
+            if (trailing != null) {
+                Spacer(Modifier.width(10.dp))
+                trailing()
+            }
         }
     }
 }

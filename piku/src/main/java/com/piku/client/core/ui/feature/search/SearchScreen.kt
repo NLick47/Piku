@@ -68,6 +68,7 @@ import com.piku.client.core.model.Work
 import com.piku.client.core.source.SourceAuthorOpen
 import com.piku.client.core.source.SourceListLayout
 import com.piku.client.core.source.SourceLink
+import com.piku.client.core.source.SourceUserMatch
 import com.piku.client.core.ui.common.FeedbackHost
 import com.piku.client.core.ui.common.PikuBackButton
 import com.piku.client.core.ui.sheets.HomeSourceSheet
@@ -103,6 +104,7 @@ fun SearchScreen(
     onOpenTag: (String, WorkSource) -> Unit,
     onWorkClick: (Work) -> Unit,
     onUserClick: (WorkSource, FollowUser) -> Unit,
+    onNamedUserClick: (SourceUserMatch.NamedUser) -> Unit,
     onOpenLink: (SourceLink) -> Unit,
     onOpenExternal: (String) -> Unit,
     onLoginClick: (WorkSource) -> Unit,
@@ -332,6 +334,7 @@ fun SearchScreen(
                                 onLoadMore = viewModel::loadMoreUsers,
                                 onRetryLoadMore = viewModel::retryLoadMoreUsers,
                                 onUserClick = handleUserClick,
+                                onNamedUserClick = onNamedUserClick,
                                 onToggleFollow = viewModel::toggleFollow,
                             )
                             SearchTab.TAGS -> TagsTabContent(

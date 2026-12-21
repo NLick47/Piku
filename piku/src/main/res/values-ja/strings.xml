@@ -335,6 +335,7 @@
     <string name="search_tags_login">ログインするとタグを検索できます</string>
     <string name="search_users_empty">該当するユーザーが見つかりません</string>
     <string name="search_users_unsupported">%1$s はユーザー検索に対応していません</string>
+    <string name="search_id_match">ID 一致</string>
     <string name="search_tab_works">イラスト</string>
     <string name="search_tab_users">ユーザー</string>
     <string name="search_tab_tags">タグ</string>

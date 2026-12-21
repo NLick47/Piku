@@ -505,6 +505,13 @@ fun AppNavHost(
                     onUserClick = { source, user: FollowUser ->
                         openAuthor(source, user.userId, user.name)
                     },
+                    onNamedUserClick = { user ->
+                        if (user.source == WorkSource.AO3) {
+                            navController.navigate(Routes.ao3Author(user.username, user.displayName)) {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
                     onOpenExternal = openExternal,
                     onOpenLink = openLink,
                 )

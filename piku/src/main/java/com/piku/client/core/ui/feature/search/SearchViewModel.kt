@@ -25,6 +25,8 @@ import com.piku.client.core.source.SourceAuthorOpen
 import com.piku.client.core.source.SourceListLayout
 import com.piku.client.core.source.SourceSearch
 import com.piku.client.core.source.SourceSearchRegistry
+import com.piku.client.core.source.SourceUserMatch
+import com.piku.client.core.source.SourceUserResolverRegistry
 import com.piku.client.core.source.SourceAuthRegistry
 import com.piku.client.core.source.SourceLink
 import com.piku.client.core.source.SourceLinkResolver
@@ -91,6 +93,8 @@ data class SearchUiState(
     val usersNeedLogin: Boolean = false,
     /** 本源不提供用户检索（supportsUsers=false）：列表给"不支持"终态，别拿通用空态说"没找到" */
     val usersUnsupported: Boolean = false,
+    val userIdMatches: List<SourceUserMatch> = emptyList(),
+    val userIdMatchesLoading: Boolean = false,
     /** 标签建议（包含关键字的标签卡片，SearchTagByKeywordPcV） */
     val tagSuggestions: List<TagCard> = emptyList(),
     val tagSuggestionsLoading: Boolean = false,
@@ -158,6 +162,7 @@ class SearchViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val searchFilterMemory: SearchFilterMemoryStore,
     private val sourceSearchRegistry: SourceSearchRegistry,
+    private val sourceUserResolverRegistry: SourceUserResolverRegistry,
     private val sourceRegistry: SourceRegistry,
     private val sourceAuthRegistry: SourceAuthRegistry,
     private val observeSearchHistoryUseCase: ObserveSearchHistoryUseCase,
@@ -200,16 +205,25 @@ class SearchViewModel @Inject constructor(
             .takeIf { it.isNotEmpty() }
             ?.let { name -> WorkSource.entries.firstOrNull { it.name == name } }
 
-    /** 初始 tab：带精确标签 / # 前缀直达标签 tab，@ 前缀直达用户 tab，普通词停在作品 tab */
+    private var source: WorkSource = routeSource ?: settingsRepository.homeSource.value
+    private var searchPlugin: SourceSearch? = sourceSearchRegistry.byIdOrNull(source)
+
+    private val numericUserIdInput: Boolean =
+        base.isNotEmpty() &&
+            base == keyword.trim() &&
+            base.all { it.isDigit() } &&
+            sourceUserResolverRegistry.bySourceOrNull(source)?.let {
+                it.acceptsNumericId && it.matches(base)
+            } == true
+
+    /** 初始 tab：带精确标签 / # 前缀直达标签 tab，@ 前缀或纯数字用户 ID 直达用户 tab，普通词停在作品 tab */
     private val initialTab: SearchTab = when {
         presetTag.isNotEmpty() -> SearchTab.TAGS
         keyword.startsWith("#") && base.isNotEmpty() -> SearchTab.TAGS
         keyword.startsWith("@") && base.isNotEmpty() -> SearchTab.USERS
+        numericUserIdInput -> SearchTab.USERS
         else -> SearchTab.WORKS
     }
-
-    private var source: WorkSource = routeSource ?: settingsRepository.homeSource.value
-    private var searchPlugin: SourceSearch? = sourceSearchRegistry.byIdOrNull(source)
 
     /** 换源代数：每次换源自增；load 协程持旧代数返回的结果直接丢弃，防止旧源内容写进新源列表 */
     private var sourceGeneration = 0
@@ -369,6 +383,7 @@ class SearchViewModel @Inject constructor(
     private var tagSuggestionsPage = 0
     private var tagWorksPage = 0
     private var suggestJob: Job? = null
+    private var userIdLookupJob: Job? = null
     private var customTagsJob: Job? = null
     private var sourceAuthJob: Job? = null
 
@@ -497,6 +512,7 @@ class SearchViewModel @Inject constructor(
         searchPlugin = sourceSearchRegistry.byIdOrNull(newSource)
         sourceGeneration++
         suggestJob?.cancel()
+        userIdLookupJob?.cancel()
         worksPage = 0
         usersPage = 0
         tagSuggestionsPage = 0
@@ -542,6 +558,8 @@ class SearchViewModel @Inject constructor(
                 usersEndReached = false,
                 usersNeedLogin = false,
                 usersUnsupported = false,
+                userIdMatches = emptyList(),
+                userIdMatchesLoading = false,
                 tagSuggestions = emptyList(),
                 tagSuggestionsLoading = false,
                 tagSuggestionsLoadingMore = false,
@@ -592,7 +610,13 @@ class SearchViewModel @Inject constructor(
         _uiState.update { it.copy(tab = tab) }
         when (tab) {
             SearchTab.WORKS -> if (state.works.isEmpty() && !state.worksLoading && !state.worksEndReached) loadWorks(append = false)
-            SearchTab.USERS -> if (state.users.isEmpty() && !state.usersLoading && !state.usersEndReached) loadUsers(append = false)
+            SearchTab.USERS -> {
+                if (state.users.isEmpty() && !state.usersLoading && !state.usersEndReached) {
+                    loadUsers(append = false)
+                } else {
+                    startUserIdLookup(sourceGeneration)
+                }
+            }
             SearchTab.TAGS -> {
                 val selected = state.selectedTagName != null
                 val empty = if (selected) state.tagWorks.isEmpty() else state.tagSuggestions.isEmpty()
@@ -844,6 +868,16 @@ class SearchViewModel @Inject constructor(
         applySource(source)
     }
 
+    private fun followedOf(state: SearchUiState, userId: Long): Boolean =
+        state.followOverrides[userId]
+            ?: state.users.firstOrNull { it.userId == userId }?.followed
+            ?: state.userIdMatches.firstNotNullOfOrNull { match ->
+                (match as? SourceUserMatch.Account)?.user
+                    ?.takeIf { it.userId == userId }
+                    ?.followed
+            }
+            ?: false
+
     fun toggleFollow(userId: Long) {
         val plugin = searchPlugin
         if (plugin != null) {
@@ -852,8 +886,7 @@ class SearchViewModel @Inject constructor(
         }
         val state = _uiState.value
         if (userId in state.followPendingIds) return
-        val current = state.followOverrides[userId]
-            ?: (state.users.find { it.userId == userId }?.followed ?: false)
+        val current = followedOf(state, userId)
         val target = !current
         _uiState.update {
             it.copy(
@@ -899,8 +932,7 @@ class SearchViewModel @Inject constructor(
     private fun toggleFollowPlugin(plugin: SourceSearch, userId: Long) {
         val state = _uiState.value
         if (userId in state.followPendingIds) return
-        val current = state.followOverrides[userId]
-            ?: (state.users.find { it.userId == userId }?.followed ?: false)
+        val current = followedOf(state, userId)
         val target = !current
         _uiState.update {
             it.copy(
@@ -1083,10 +1115,33 @@ class SearchViewModel @Inject constructor(
         }
     }
 
+    private fun startUserIdLookup(generation: Int) {
+        userIdLookupJob?.cancel()
+        val resolver = sourceUserResolverRegistry.bySourceOrNull(source)
+        if (base.isEmpty() || resolver == null || !resolver.matches(base)) {
+            _uiState.update { it.copy(userIdMatches = emptyList(), userIdMatchesLoading = false) }
+            return
+        }
+        _uiState.update { it.copy(userIdMatches = emptyList(), userIdMatchesLoading = true) }
+        userIdLookupJob = viewModelScope.launch {
+            val match = resolver.lookup(base)
+            if (generation != sourceGeneration) return@launch
+            _uiState.update {
+                it.copy(
+                    userIdMatches = listOfNotNull(match),
+                    userIdMatchesLoading = false,
+                )
+            }
+        }
+    }
+
     private fun loadUsers(append: Boolean) {
         if (base.isEmpty()) return
-        val plugin = searchPlugin
         val generation = sourceGeneration
+        if (!append && _uiState.value.tab == SearchTab.USERS) {
+            startUserIdLookup(generation)
+        }
+        val plugin = searchPlugin
         if (plugin != null) {
             if (plugin.supportsUsers) {
                 loadUsersViaPlugin(plugin, append)

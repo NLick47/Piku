@@ -335,6 +335,7 @@
     <string name="search_tags_login">登录后即可搜索标签</string>
     <string name="search_users_empty">未找到相关用户</string>
     <string name="search_users_unsupported">%1$s 不支持用户检索</string>
+    <string name="search_id_match">ID 匹配</string>
     <string name="search_tab_works">投稿</string>
     <string name="search_tab_users">用户</string>
     <string name="search_tab_tags">标签</string>
