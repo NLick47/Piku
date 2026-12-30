@@ -1,8 +1,6 @@
 package com.piku.client.core.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 
 val Pink80 = Color(0xFFFFB1C2)
 val PinkGrey80 = Color(0xFFCCC2DC)
@@ -165,19 +163,5 @@ val WorkCardBgDark = Color(0xCC2E2936)
 val WorkCardInfoBgDark = Color(0xF22B2633)
 val WorkCardPlaceholderDark = Color(0xFF2E2936)
 val WorkCardBorderDark = Color(0x8C46405A)
-
-private val WhiteTameGain = 0.86f
-private val WhiteTameOffset = -20f
-val TameWhiteColorFilter = ColorFilter.colorMatrix(
-    ColorMatrix(
-        floatArrayOf(
-            WhiteTameGain, 0f, 0f, 0f, WhiteTameOffset,
-            0f, WhiteTameGain, 0f, 0f, WhiteTameOffset,
-            0f, 0f, WhiteTameGain, 0f, WhiteTameOffset,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    ),
-)
-
 
 val ViewerBackgroundDark = Color(0xFF141312)

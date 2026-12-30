@@ -69,6 +69,7 @@ import com.piku.client.core.model.ReadingProgress
 import com.piku.client.core.model.Work
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 import com.piku.client.core.ui.theme.PikuLayout
 import com.piku.client.core.ui.theme.RankBronze
 import com.piku.client.core.ui.theme.RankBronzeInk
@@ -273,13 +274,12 @@ fun WorkCard(
                 AsyncImage(
                     model = thumbRequest,
                     contentDescription = work.title,
-                    // 暗色模式下压暗白底缩略图，避免网格里出现刺眼的"亮块"
-                    colorFilter = PikuColors.tameWhiteFilter,
                     modifier = Modifier
                         .sharedWorkBounds(workSharedKey(work.authorId, work.id))
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA)),
+                        .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA))
+                        .imageTone(PikuColors.thumbnailImageTone),
                     contentScale = ContentScale.Crop,
                 )
             }

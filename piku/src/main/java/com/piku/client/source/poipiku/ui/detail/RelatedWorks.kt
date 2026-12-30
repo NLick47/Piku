@@ -36,6 +36,7 @@ import com.piku.client.R
 import com.piku.client.core.model.Work
 import com.piku.client.core.ui.theme.OverlayScrimHeavy
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 
 private val COLUMN_WIDTH = 160.dp
 private val GAP = 10.dp
@@ -102,8 +103,9 @@ private fun RelatedWorkCard(
             AsyncImage(
                 model = work.thumbnailUrl,
                 contentDescription = work.title,
-                colorFilter = PikuColors.tameWhiteFilter,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imageTone(PikuColors.thumbnailImageTone),
                 contentScale = ContentScale.Crop,
             )
             if (isAnimatedImage(work.thumbnailUrl)) {

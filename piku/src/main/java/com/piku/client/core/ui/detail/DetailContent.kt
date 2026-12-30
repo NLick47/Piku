@@ -114,6 +114,7 @@ import com.piku.client.core.ui.theme.OverlayScrimHeavy
 import com.piku.client.core.ui.theme.OverlayScrimFaint
 import com.piku.client.core.ui.theme.OverlayTipLight
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 import com.piku.client.core.ui.theme.ViewerBackgroundDark
 import kotlin.math.roundToInt
 
@@ -853,13 +854,13 @@ internal fun ImagePager(
                     Image(
                         bitmap = translatedBitmap.asImageBitmap(),
                         contentDescription = detail.title,
-                        colorFilter = PikuColors.tameWhiteFilter,
                         modifier = Modifier
                             .fillMaxSize()
                             .combinedClickable(
                                 onClick = { onImageClick(page) },
                                 onLongClick = { onImageLongPress(page) },
-                            ),
+                            )
+                            .imageTone(PikuColors.contentImageTone),
                         contentScale = ContentScale.Fit,
                     )
                 } else {
@@ -871,8 +872,9 @@ internal fun ImagePager(
                             AsyncImage(
                                 model = underlay,
                                 contentDescription = null,
-                                colorFilter = PikuColors.tameWhiteFilter,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .imageTone(PikuColors.contentImageTone),
                                 contentScale = ContentScale.Fit,
                                 onSuccess = { state ->
                                     // 打底图与首图是同一张（见 detailUnderlayUrl），宽高比先量出来，
@@ -894,13 +896,13 @@ internal fun ImagePager(
                         AsyncImage(
                             model = rememberAnimatedImage(urls[page]),
                             contentDescription = detail.title,
-                            colorFilter = PikuColors.tameWhiteFilter,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .combinedClickable(
                                     onClick = { onImageClick(page) },
                                     onLongClick = { onImageLongPress(page) },
-                                ),
+                                )
+                                .imageTone(PikuColors.contentImageTone),
                             contentScale = ContentScale.Fit,
                             onSuccess = { state ->
                                 // 取 painter 的固有尺寸换算宽高比，不依赖 result 的具体图片类型

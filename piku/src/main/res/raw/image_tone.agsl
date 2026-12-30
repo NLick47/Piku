@@ -1,0 +1,32 @@
+uniform shader content;
+uniform float knee;
+uniform float ceiling;
+
+float roll(float x, float knee, float ceiling) {
+    if (x <= knee) {
+        return x;
+    }
+    float t = clamp((x - knee) / (1.0 - knee), 0.0, 1.0);
+    return knee + (ceiling - knee) * t * (2.0 - t);
+}
+
+float dither(float2 coord) {
+    float n = fract(52.9829189 * fract(dot(coord, float2(0.06711056, 0.00583715))));
+    return (n - 0.5) / 255.0;
+}
+
+half4 main(float2 coord) {
+    half4 src = content.eval(coord);
+    if (src.a <= 0.0) {
+        return src;
+    }
+    float a = float(src.a);
+    float3 color = float3(src.rgb) / a;
+    float y = dot(color, float3(0.2126, 0.7152, 0.0722));
+    float gain = y > 0.0 ? roll(y, knee, ceiling) / y : 1.0;
+    float3 toned = color * gain;
+    float compressed = step(knee, y);
+    toned += float3(compressed * dither(coord));
+    toned = clamp(toned, 0.0, 1.0);
+    return half4(half3(toned * a), src.a);
+}

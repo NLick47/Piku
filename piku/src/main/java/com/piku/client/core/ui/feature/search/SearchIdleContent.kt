@@ -59,6 +59,7 @@ import com.piku.client.core.ui.common.SkeletonBlock
 import com.piku.client.core.ui.common.rememberSkeletonPulse
 import com.piku.client.core.ui.theme.LocalDarkTheme
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 import com.piku.client.core.ui.theme.GlassBarBgDark
 import com.piku.client.core.ui.theme.GlassBarBgLight
 import com.piku.client.core.ui.theme.OnAccentDark
@@ -371,10 +372,10 @@ private fun TrendingCard(
             AsyncImage(
                 model = tag.thumbnailUrl,
                 contentDescription = tag.translatedName ?: tag.name,
-                colorFilter = PikuColors.tameWhiteFilter,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(if (LocalDarkTheme.current) WorkCardPlaceholderDark else PikuColors.surfaceSoft),
+                    .background(if (LocalDarkTheme.current) WorkCardPlaceholderDark else PikuColors.surfaceSoft)
+                    .imageTone(PikuColors.thumbnailImageTone),
                 contentScale = ContentScale.Fit,
             )
         }

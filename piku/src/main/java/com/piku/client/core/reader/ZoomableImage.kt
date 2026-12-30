@@ -40,7 +40,6 @@ import coil3.compose.SubcomposeAsyncImage
 import com.piku.client.core.ui.common.LocalHdImageLoader
 import com.piku.client.core.ui.common.rememberAnimatedImage
 import com.piku.client.core.ui.detail.diagImageUrl
-import com.piku.client.core.ui.theme.PikuColors
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -262,7 +261,6 @@ internal fun ZoomableImage(
                     painter = preview,
                     contentDescription = contentDescription,
                     contentScale = contentScale,
-                    colorFilter = PikuColors.tameWhiteFilter,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -270,7 +268,6 @@ internal fun ZoomableImage(
                     model = rememberAnimatedImage(image.thumbnailUrl),
                     contentDescription = contentDescription,
                     contentScale = contentScale,
-                    colorFilter = PikuColors.tameWhiteFilter,
                     modifier = Modifier.fillMaxSize(),
                     // 没有独立原图层时缩略图是唯一能测到真实比例的地方，
                     // 不回调的话滚动模式会一直用 1:1.42 占位，长图上下留白看起来像页缝
@@ -294,7 +291,6 @@ internal fun ZoomableImage(
                 model = rememberAnimatedImage(image.fullUrl),
                 contentDescription = contentDescription,
                 contentScale = contentScale,
-                colorFilter = PikuColors.tameWhiteFilter,
                 modifier = Modifier.fillMaxSize(),
                 onSuccess = { state ->
                     fullReady = true
@@ -321,7 +317,6 @@ internal fun ZoomableImage(
                 imageLoader = LocalHdImageLoader.current,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
-                colorFilter = PikuColors.tameWhiteFilter,
                 modifier = Modifier.fillMaxSize(),
                 onLoading = {
                     Log.d("PikuDiag", "mangaHd loading url=${diagImageUrl(hdUrl)}")
@@ -439,7 +434,6 @@ internal fun TranslatedZoomableImage(
             bitmap = bitmap.asImageBitmap(),
             contentDescription = contentDescription,
             contentScale = contentScale,
-            colorFilter = PikuColors.tameWhiteFilter,
             modifier = Modifier.fillMaxSize(),
         )
     }

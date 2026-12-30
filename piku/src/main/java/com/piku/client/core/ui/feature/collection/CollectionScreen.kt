@@ -152,6 +152,7 @@ import com.piku.client.core.ui.theme.HomeBgBottomLight
 import com.piku.client.core.ui.theme.HomeBgTopDark
 import com.piku.client.core.ui.theme.HomeBgTopLight
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 import com.piku.client.core.ui.theme.PikuLayout
 
 /**
@@ -923,8 +924,9 @@ private fun FolderThumb(
         AsyncImage(
             model = url,
             contentDescription = null,
-            colorFilter = PikuColors.tameWhiteFilter,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .imageTone(PikuColors.thumbnailImageTone),
             contentScale = ContentScale.Crop,
         )
     }

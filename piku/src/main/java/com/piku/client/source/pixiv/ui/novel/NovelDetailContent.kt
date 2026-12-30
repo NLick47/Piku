@@ -54,6 +54,7 @@ import com.piku.client.core.ui.common.formatCount
 import com.piku.client.core.ui.detail.HeadlineTranslateChip
 import com.piku.client.app.navigation.sharedWorkBounds
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 import com.piku.client.core.ui.theme.PikuLayout
 import com.piku.client.core.ui.theme.WorkCardPlaceholderDark
 
@@ -112,14 +113,14 @@ internal fun NovelDetailContent(
             AsyncImage(
                 model = feedThumbUrl(work.thumbnailUrl),
                 contentDescription = detail.title,
-                colorFilter = PikuColors.tameWhiteFilter,
                 modifier = Modifier
                     .sharedWorkBounds(sharedKey)
                     .width(140.dp)
                     .aspectRatio(NOVEL_DETAIL_COVER_ASPECT)
                     .align(Alignment.CenterHorizontally)
                     .clip(RoundedCornerShape(PikuLayout.CardCorner))
-                    .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA)),
+                    .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA))
+                    .imageTone(PikuColors.thumbnailImageTone),
                 contentScale = ContentScale.Crop,
             )
             Spacer(Modifier.height(14.dp))

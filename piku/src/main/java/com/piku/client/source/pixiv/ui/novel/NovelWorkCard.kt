@@ -49,6 +49,7 @@ import com.piku.client.core.ui.common.feedThumbUrl
 import com.piku.client.app.navigation.sharedWorkBounds
 import com.piku.client.app.navigation.workSharedKey
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 import com.piku.client.core.ui.theme.PikuLayout
 import com.piku.client.core.ui.theme.SoftBorderLight
 import com.piku.client.core.ui.theme.WorkCardBgDark
@@ -104,12 +105,12 @@ internal fun NovelWorkCard(
             AsyncImage(
                 model = feedThumbUrl(work.thumbnailUrl),
                 contentDescription = work.title,
-                colorFilter = PikuColors.tameWhiteFilter,
                 modifier = Modifier
                     .sharedWorkBounds(workSharedKey(work.authorId, work.id))
                     .fillMaxWidth()
                     .aspectRatio(NOVEL_COVER_ASPECT)
-                    .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA)),
+                    .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA))
+                    .imageTone(PikuColors.thumbnailImageTone),
                 contentScale = ContentScale.Crop,
             )
             if (work.textLength > 0) {

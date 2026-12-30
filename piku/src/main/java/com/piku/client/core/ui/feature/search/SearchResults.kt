@@ -85,6 +85,7 @@ import com.piku.client.core.ui.common.feedThumbUrl
 import com.piku.client.source.pixiv.ui.novel.NovelWorkCard
 import com.piku.client.core.ui.shell.ProportionalWorkCard
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 import com.piku.client.core.ui.theme.ShadowAmbient
 import com.piku.client.core.ui.theme.ShadowSpot
 import com.piku.client.core.ui.theme.SoftBorderLight
@@ -618,11 +619,11 @@ private fun TagCardItem(
                 AsyncImage(
                     model = card.thumbnailUrl,
                     contentDescription = "#${card.name}",
-                    colorFilter = PikuColors.tameWhiteFilter,
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .background(if (dark) WorkCardPlaceholderDark else PikuColors.surfaceSoft),
+                        .background(if (dark) WorkCardPlaceholderDark else PikuColors.surfaceSoft)
+                        .imageTone(PikuColors.thumbnailImageTone),
                     contentScale = ContentScale.Crop,
                 )
             }
@@ -732,11 +733,10 @@ private fun SeamlessThumbCard(
                 model = feedThumbUrl(work.thumbnailUrl),
                 contentDescription = work.title,
                 contentScale = ContentScale.Crop,
-                // 暗色模式下压暗白底缩略图，与标准卡一致，避免网格里出现刺眼的"亮块"
-                colorFilter = PikuColors.tameWhiteFilter,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA)),
+                    .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA))
+                    .imageTone(PikuColors.thumbnailImageTone),
             )
         }
         if (work.imageCount > 1) {

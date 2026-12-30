@@ -96,6 +96,7 @@ import com.piku.client.core.ui.theme.GlassBarBgLight
 import com.piku.client.core.ui.theme.HeartDark
 import com.piku.client.core.ui.theme.HeartLight
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 import com.piku.client.core.ui.theme.PikuLayout
 import com.piku.client.core.ui.theme.ShadowAmbient
 import com.piku.client.core.ui.theme.ShadowSpot
@@ -840,8 +841,9 @@ private fun RelatedThumbCard(
         AsyncImage(
             model = work.thumbnailUrl,
             contentDescription = work.title,
-            colorFilter = PikuColors.tameWhiteFilter,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .imageTone(PikuColors.thumbnailImageTone),
             contentScale = ContentScale.Crop,
         )
         if (work.imageCount > 1) {
@@ -871,8 +873,9 @@ private fun RelatedMangaCard(
             AsyncImage(
                 model = work.thumbnailUrl,
                 contentDescription = work.title,
-                colorFilter = PikuColors.tameWhiteFilter,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imageTone(PikuColors.thumbnailImageTone),
                 contentScale = ContentScale.Crop,
             )
             if (work.imageCount > 1) {

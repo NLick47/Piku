@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 
 data class PikuColorScheme(
     val textPrimary: Color,
@@ -24,8 +23,8 @@ data class PikuColorScheme(
     val controlAccent: Color,
     /** 错误/警示色。暗色 #E08A8A，亮色 #C24B4B。 */
     val error: Color,
-    /** 去色滤镜（仅暗色模式需 TameWhite，亮色为 null）。 */
-    val tameWhiteFilter: ColorFilter?,
+    val thumbnailImageTone: ImageTone?,
+    val contentImageTone: ImageTone?,
 )
 
 internal val LightPikuColors = PikuColorScheme(
@@ -40,7 +39,8 @@ internal val LightPikuColors = PikuColorScheme(
     accent = AccentDark,
     controlAccent = ControlAccentLight,
     error = ErrorRedLight,
-    tameWhiteFilter = null,
+    thumbnailImageTone = null,
+    contentImageTone = null,
 )
 
 internal val DarkPikuColors = PikuColorScheme(
@@ -55,7 +55,8 @@ internal val DarkPikuColors = PikuColorScheme(
     accent = LoginTextPrimaryDark,
     controlAccent = ControlAccentDark,
     error = ErrorRedDark,
-    tameWhiteFilter = TameWhiteColorFilter,
+    thumbnailImageTone = ThumbnailImageTone,
+    contentImageTone = ContentImageTone,
 )
 
 /** 当前生效的配色表，由 [PoipikuTheme] 提供。 */

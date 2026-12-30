@@ -135,6 +135,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.piku.client.core.ui.theme.GlassBarBgDark
 import com.piku.client.core.ui.theme.GlassBarBgLight
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 import com.piku.client.core.ui.theme.PikuLayout
 import com.piku.client.core.ui.theme.RankGoldBorder
 import com.piku.client.core.ui.theme.ShadowAmbient
@@ -1023,11 +1024,11 @@ private fun RankingSpotlight(
             AsyncImage(
                 model = heroRequest,
                 contentDescription = work.title,
-                colorFilter = PikuColors.tameWhiteFilter,
                 modifier = Modifier
                     .sharedWorkBounds(workSharedKey(work.authorId, work.id))
                     .fillMaxSize()
-                    .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA)),
+                    .background(if (dark) WorkCardPlaceholderDark else Color(0xFFF1EFEA))
+                    .imageTone(PikuColors.thumbnailImageTone),
                 contentScale = ContentScale.Crop,
             )
             FavoriteHeartBurst(

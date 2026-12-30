@@ -116,6 +116,7 @@ import com.piku.client.core.ui.theme.HomeBgTopDark
 import com.piku.client.core.ui.theme.HomeBgTopLight
 import com.piku.client.core.ui.theme.LocalDarkTheme
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.imageTone
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -738,10 +739,11 @@ internal fun DetailSkeleton(
                 AsyncImage(
                     model = imageUrl,
                     contentDescription = null,
-                    colorFilter = PikuColors.tameWhiteFilter,
                     contentScale = ContentScale.Fit,
                     onSuccess = { state -> seedThumbSize(state.painter.intrinsicSize) },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imageTone(PikuColors.contentImageTone),
                 )
             }
         }
