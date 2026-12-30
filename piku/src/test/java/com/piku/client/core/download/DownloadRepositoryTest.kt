@@ -6,6 +6,7 @@ import com.piku.client.core.model.WorkKind
 import com.piku.client.core.model.WorkKey
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.model.key
+import com.piku.client.core.network.image.ImageRelayInterceptor
 import com.piku.client.core.source.ContentSource
 import com.piku.client.core.source.SourceFacetGroup
 import com.piku.client.core.source.SourceFeed
@@ -99,6 +100,7 @@ class DownloadRepositoryTest {
             SourceWorkPage(url = "https://img.test/page-$index.jpg")
         }
         val calls = mutableListOf<String>()
+        val directHeaders = mutableListOf<String?>()
         val source = FakeSource(
             table = { Result.success(pages) },
             resolve = { _, index, _ -> Result.success(pages[index]) },
@@ -106,6 +108,7 @@ class DownloadRepositoryTest {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val url = chain.request().url.toString()
             calls += url
+            directHeaders += chain.request().header(ImageRelayInterceptor.BYPASS_HEADER)
             response(chain.request(), body = url.toByteArray(), contentType = "image/jpeg")
         }.build()
         val store = FakeDownloadStore()
@@ -119,6 +122,7 @@ class DownloadRepositoryTest {
         assertEquals(3, done.pageCount)
         assertEquals(3, done.donePages)
         assertEquals(3, calls.size)
+        assertTrue(directHeaders.all { it == "1" })
         val rows = store.pages(work.key)
         assertEquals(listOf(0, 1, 2), rows.map { it.ordinal })
         assertTrue(rows.all { storage.file(work.key, it.fileName).isFile })

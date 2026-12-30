@@ -7,6 +7,7 @@ import com.piku.client.core.model.WorkKind
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.model.decodeWorkId
 import com.piku.client.core.model.key
+import com.piku.client.core.network.image.ImageRelayInterceptor
 import com.piku.client.core.source.ContentSource
 import com.piku.client.core.source.SourceRegistry
 import com.piku.client.core.source.SourceWorkPage
@@ -541,7 +542,12 @@ class DownloadRepository @Inject constructor(
     }
 
     private suspend fun fetchImage(url: String, temp: File): FetchedImage {
-        val call = downloadClient.newCall(Request.Builder().url(url).build())
+        val call = downloadClient.newCall(
+            Request.Builder()
+                .url(url)
+                .header(ImageRelayInterceptor.BYPASS_HEADER, "1")
+                .build(),
+        )
         return suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {

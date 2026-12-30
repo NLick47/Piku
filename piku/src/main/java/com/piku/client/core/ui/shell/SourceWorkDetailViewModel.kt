@@ -199,6 +199,7 @@ class SourceWorkDetailViewModel @Inject constructor(
         val imageProgressPage: Int = 0,
         val download: DownloadItem? = null,
         val downloadSupported: Boolean = false,
+        val dockGuideVisible: Boolean = false,
         val archiveSheet: ArchiveSheetState = ArchiveSheetState(),
         val archiveSupported: Boolean = false,
     ) {
@@ -464,6 +465,10 @@ class SourceWorkDetailViewModel @Inject constructor(
         val source = sourceRegistry.byIdOrNull(work.source)
         val downloadSupported = work.kind != WorkKind.NOVEL && source?.supportsImageDownload == true
         val archiveSupported = source?.archiveExport != null
+        val showDockGuide = work.kind != WorkKind.NOVEL &&
+            (downloadSupported || archiveSupported) &&
+            !settingsRepository.detailDockGuideSeen()
+        if (showDockGuide) settingsRepository.markDetailDockGuideSeen()
         // 秒进：列表里自带的标题/作者/缩略图先上屏打底，接口回来再补全简介/统计/清晰图。
         // 只重置本次要重新拉的字段；init 期 collect 写入的运行时开关、阅读器设置、
         // 收藏夹与自定义标签一律保留——整表 new 一个 UiState 就会把它们悄悄清零
@@ -507,6 +512,7 @@ class SourceWorkDetailViewModel @Inject constructor(
                 imageProgressPage = settingsRepository.getImageProgress(work.key),
                 download = null,
                 downloadSupported = downloadSupported,
+                dockGuideVisible = showDockGuide,
                 archiveSheet = ArchiveSheetState(),
                 archiveSupported = archiveSupported,
                 detail = WorkDetail(
@@ -1099,6 +1105,11 @@ class SourceWorkDetailViewModel @Inject constructor(
                 DownloadStatus.COMPLETED -> Unit
             }
         }
+    }
+
+    fun dismissDockGuide() {
+        if (!_ui.value.dockGuideVisible) return
+        _ui.update { it.copy(dockGuideVisible = false) }
     }
 
     fun openArchiveSheet() {

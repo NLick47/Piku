@@ -851,6 +851,9 @@ fun AppNavHost(
                             Routes.downloadReader(work.source, work.key.workId),
                         )
                     },
+                    onOpenDownloads = {
+                        navController.navigate(Routes.DOWNLOADS)
+                    },
                     onPoipikuWorkClick = { authorId, workId ->
                         navController.navigate(Routes.detail(authorId, workId))
                     },

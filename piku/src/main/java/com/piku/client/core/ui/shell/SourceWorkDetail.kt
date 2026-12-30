@@ -1,6 +1,4 @@
 package com.piku.client.core.ui.shell
-import com.piku.client.source.pixiv.ui.detail.BookmarkHeartFab
-import com.piku.client.source.pixiv.ui.detail.HeartFabBackToTopGap
 import com.piku.client.source.pixiv.ui.detail.PixivDetailContent
 import com.piku.client.source.pixiv.ui.novel.NovelDetailContent
 import com.piku.client.core.ui.novelcache.novelCacheReaderStatus
@@ -27,14 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
-import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.OpenInBrowser
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -79,6 +71,7 @@ import com.piku.client.core.model.key
 import com.piku.client.core.ui.detail.ArchiveExportSheet
 import com.piku.client.core.ui.detail.ArchiveExportEvent
 import com.piku.client.core.ui.detail.DETAIL_TOP_BAR_HEIGHT
+import com.piku.client.core.ui.detail.DetailActionDock
 import com.piku.client.source.poipiku.ui.detail.DetailSkeleton
 import com.piku.client.core.ui.detail.DetailTopBar
 import com.piku.client.core.ui.common.FeedbackHost
@@ -109,6 +102,8 @@ import kotlinx.coroutines.launch
 
 /** 滚过这个距离（约半屏）显示回顶悬浮按钮；直跳阈值走首页同款语义（HomeContent.scrollToTopSmart） */
 private val DETAIL_BACK_TO_TOP_AFTER = 300.dp
+private val DETAIL_DOCK_BACK_TO_TOP_GAP = 64.dp
+private val DETAIL_DOCK_SNACKBAR_CLEARANCE = 76.dp
 
 @Composable
 internal fun SourceWorkDetailScreen(
@@ -120,6 +115,7 @@ internal fun SourceWorkDetailScreen(
     /** 点相关作品：压栈进新详情；栈深上限由导航层统一把关 */
     onRelatedClick: (Work) -> Unit,
     onOpenDownload: (Work) -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
     onPoipikuWorkClick: (Long, Long) -> Unit,
     onTagClick: (String) -> Unit,
     /** 登录墙的「去登录」：进 pixiv 登录页；登录成功弹回本页后 VM 自动重拉 */
@@ -138,7 +134,6 @@ internal fun SourceWorkDetailScreen(
     var viewerPage by remember(work.id) { mutableStateOf(-1) }
     var imageActionPage by remember(work.id) { mutableStateOf(-1) }
     var favoriteSheetVisible by remember(work.id) { mutableStateOf(false) }
-    var heartFabHidden by remember(work.id) { mutableStateOf(false) }
     // 图区已上屏的图：看图器拿它当零延迟垫底，不依赖任何缓存命中
     val shownPainters = remember(work.id) { mutableStateMapOf<Int, Painter>() }
     val context = LocalContext.current
@@ -328,6 +323,9 @@ internal fun SourceWorkDetailScreen(
         }
         val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
             DETAIL_TOP_BAR_HEIGHT + 12.dp
+        val showDock = detail != null &&
+            work.kind != WorkKind.NOVEL &&
+            (state.downloadSupported || state.archiveSupported || state.pages.size > 1)
 
         when {
             state.loading && detail == null -> DetailSkeleton(topInset = topInset)
@@ -472,7 +470,6 @@ internal fun SourceWorkDetailScreen(
                     onBookmarkToggle = viewModel::toggleFavorite,
                     onBookmarkLongPress = { favoriteSheetVisible = true },
                     onFollowClick = viewModel::toggleFollow,
-                    onHeartFabHiddenChange = { heartFabHidden = it },
                 )
             }
         }
@@ -565,14 +562,29 @@ internal fun SourceWorkDetailScreen(
         // 相关作品点开 = 导航层压栈新的 SOURCE_DETAIL（每层独立 VM），本层不再自己叠浮层
 
         // 层级与 poipiku 详情一致：顶栏先渲染，看图器盖过它，Snackbar 盖过看图器
-        if ((work.source == WorkSource.PIXIV || work.source == WorkSource.EHENTAI) && work.kind != WorkKind.NOVEL) {
-            BookmarkHeartFab(
-                hidden = heartFabHidden,
+        if (showDock) {
+            DetailActionDock(
+                download = state.download,
+                downloadSupported = state.downloadSupported,
+                saveAllSupported = state.pages.size > 1,
+                archiveSupported = state.archiveSupported,
                 favorited = state.isFavorite,
                 dark = dark,
-                onToggle = viewModel::toggleFavorite,
-                onLongPress = { favoriteSheetVisible = true },
-                modifier = Modifier.align(Alignment.BottomEnd),
+                showGuideHint = state.dockGuideVisible,
+                onPrimaryClick = {
+                    when (state.download?.status) {
+                        DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> onOpenDownloads()
+                        DownloadStatus.COMPLETED -> onOpenDownload(work)
+                        else -> viewModel.onDownloadAction()
+                    }
+                },
+                onPauseClick = viewModel::onDownloadAction,
+                onSaveAll = ::requestSaveAllImages,
+                onArchive = ::requestOpenArchive,
+                onFavoriteClick = viewModel::toggleFavorite,
+                onFavoriteLongClick = { favoriteSheetVisible = true },
+                onDismissGuide = viewModel::dismissDockGuide,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
         BackToTopFab(
@@ -580,11 +592,7 @@ internal fun SourceWorkDetailScreen(
             isScrolling = isScrolling,
             onGoTop = { scrollState.scrollToTopSmart(scope) },
             dark = dark,
-            bottomExtra = if ((work.source == WorkSource.PIXIV || work.source == WorkSource.EHENTAI) && work.kind != WorkKind.NOVEL && !heartFabHidden) {
-                HeartFabBackToTopGap
-            } else {
-                0.dp
-            },
+            bottomExtra = if (showDock) DETAIL_DOCK_BACK_TO_TOP_GAP else 0.dp,
         )
         DetailTopBar(
             onBack = onBack,
@@ -598,53 +606,6 @@ internal fun SourceWorkDetailScreen(
             titleVisible = scrolled,
             menuGroups = buildList {
                 val description = detail?.description.orEmpty()
-                if (state.downloadSupported && work.kind != WorkKind.NOVEL) {
-                    val download = state.download
-                    add(
-                        listOf(
-                            MoreMenuAction(
-                                label = stringResource(
-                                    when (download?.status) {
-                                        null -> R.string.download_action_start
-                                        DownloadStatus.QUEUED,
-                                        DownloadStatus.DOWNLOADING -> R.string.download_action_pause
-
-                                        DownloadStatus.PAUSED -> R.string.download_action_resume
-                                        DownloadStatus.FAILED -> R.string.download_action_retry
-                                        DownloadStatus.COMPLETED -> R.string.download_action_read
-                                    },
-                                ),
-                                icon = when (download?.status) {
-                                    DownloadStatus.QUEUED,
-                                    DownloadStatus.DOWNLOADING -> Icons.Outlined.Pause
-
-                                    DownloadStatus.PAUSED -> Icons.Outlined.PlayArrow
-                                    DownloadStatus.FAILED -> Icons.Outlined.Refresh
-                                    DownloadStatus.COMPLETED -> Icons.Outlined.DownloadDone
-                                    null -> Icons.Outlined.Download
-                                },
-                                onClick = {
-                                    if (download?.status == DownloadStatus.COMPLETED) {
-                                        onOpenDownload(work)
-                                    } else {
-                                        viewModel.onDownloadAction()
-                                    }
-                                },
-                            ),
-                        ),
-                    )
-                }
-                if (state.archiveSupported) {
-                    add(
-                        listOf(
-                            MoreMenuAction(
-                                label = stringResource(R.string.archive_action),
-                                icon = Icons.Outlined.Archive,
-                                onClick = ::requestOpenArchive,
-                            ),
-                        ),
-                    )
-                }
                 add(
                     buildList {
                         add(
@@ -766,7 +727,9 @@ internal fun SourceWorkDetailScreen(
         FeedbackHost(channel = viewModel.feedback, snackbarHostState = snackbarHostState)
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = if (showDock) DETAIL_DOCK_SNACKBAR_CLEARANCE else 0.dp),
         )
         if (favoriteSheetVisible && state.detail != null) {
             FavoriteSheet(
