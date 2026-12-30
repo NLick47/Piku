@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
@@ -89,14 +88,12 @@ private const val DockGuideMillis = 6_000L
 internal fun DetailActionDock(
     download: DownloadItem?,
     downloadSupported: Boolean,
-    saveAllSupported: Boolean,
     archiveSupported: Boolean,
     favorited: Boolean,
     dark: Boolean,
     showGuideHint: Boolean,
     onPrimaryClick: () -> Unit,
     onPauseClick: () -> Unit,
-    onSaveAll: () -> Unit,
     onArchive: () -> Unit,
     onFavoriteClick: () -> Unit,
     onFavoriteLongClick: () -> Unit,
@@ -111,7 +108,6 @@ internal fun DetailActionDock(
     ) {
         if (showGuideHint) {
             DockGuideHint(
-                saveAllSupported = saveAllSupported,
                 archiveSupported = archiveSupported,
                 dark = dark,
                 onDismiss = onDismissGuide,
@@ -142,13 +138,6 @@ internal fun DetailActionDock(
                     dark = dark,
                     onClick = onPrimaryClick,
                     onPauseClick = onPauseClick,
-                )
-            }
-            if (saveAllSupported) {
-                DockIconButton(
-                    icon = Icons.Outlined.PhotoLibrary,
-                    contentDescription = stringResource(R.string.detail_save_all),
-                    onClick = onSaveAll,
                 )
             }
             if (archiveSupported) {
@@ -454,7 +443,6 @@ private fun DockIconButton(
 
 @Composable
 private fun DockGuideHint(
-    saveAllSupported: Boolean,
     archiveSupported: Boolean,
     dark: Boolean,
     onDismiss: () -> Unit,
@@ -493,13 +481,6 @@ private fun DockGuideHint(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (saveAllSupported) {
-            DockGuideItem(
-                icon = Icons.Outlined.PhotoLibrary,
-                label = stringResource(R.string.detail_save_all),
-                tint = PikuColors.textSecondary,
-            )
-        }
         if (archiveSupported) {
             DockGuideItem(
                 icon = Icons.Outlined.Archive,

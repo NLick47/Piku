@@ -325,7 +325,7 @@ internal fun SourceWorkDetailScreen(
             DETAIL_TOP_BAR_HEIGHT + 12.dp
         val showDock = detail != null &&
             work.kind != WorkKind.NOVEL &&
-            (state.downloadSupported || state.archiveSupported || state.pages.size > 1)
+            (state.downloadSupported || state.archiveSupported)
 
         when {
             state.loading && detail == null -> DetailSkeleton(topInset = topInset)
@@ -566,7 +566,6 @@ internal fun SourceWorkDetailScreen(
             DetailActionDock(
                 download = state.download,
                 downloadSupported = state.downloadSupported,
-                saveAllSupported = state.pages.size > 1,
                 archiveSupported = state.archiveSupported,
                 favorited = state.isFavorite,
                 dark = dark,
@@ -579,7 +578,6 @@ internal fun SourceWorkDetailScreen(
                     }
                 },
                 onPauseClick = viewModel::onDownloadAction,
-                onSaveAll = ::requestSaveAllImages,
                 onArchive = ::requestOpenArchive,
                 onFavoriteClick = viewModel::toggleFavorite,
                 onFavoriteLongClick = { favoriteSheetVisible = true },
