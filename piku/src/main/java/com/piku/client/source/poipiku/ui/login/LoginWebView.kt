@@ -41,13 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.piku.client.core.ui.common.PikuLoadingIndicator
-import com.piku.client.core.network.webview.syncWebViewProxy
 import com.piku.client.core.ui.common.PikuBackButton
 import com.piku.client.core.ui.theme.HomeBgBottomDark
 import com.piku.client.core.ui.theme.HomeBgBottomLight
@@ -169,14 +167,6 @@ internal fun LoginWebScreen(
     overlay: @Composable BoxScope.(state: WebPageState, retryPage: () -> Unit) -> Unit,
 ) {
     var pageState by remember { mutableStateOf(WebPageState.LOADING) }
-    val context = LocalContext.current
-    var proxyReady by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        syncWebViewProxy(context)
-        proxyReady = true
-    }
-
     val currentUrl by rememberUpdatedState(url)
 
     val web = remember { WebViewHandle() }
@@ -262,7 +252,7 @@ internal fun LoginWebScreen(
                     .border(0.5.dp, PikuColors.border, RoundedCornerShape(18.dp))
                     .background(Color.White),
             ) {
-                if (proxyReady) AndroidView(
+                AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
                         val createdAt = SystemClock.elapsedRealtime()
