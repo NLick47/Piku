@@ -85,6 +85,25 @@ class ImageShareHelper @Inject constructor(
         }
     }
 
+    suspend fun getLocalImageUri(file: File, key: String, page: Int): Uri =
+        withContext(Dispatchers.IO) {
+            if (!file.isFile || file.length() <= 0L) throw IOException("empty image file")
+            val cacheDir = File(context.cacheDir, "share_tmp").apply { mkdirs() }
+            val extension = file.extension.lowercase()
+                .takeIf { it.length in 2..4 && it.all(Char::isLetterOrDigit) } ?: "jpg"
+            val safeKey = key.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val target = File(cacheDir, "Piku_${safeKey}_${page + 1}.$extension")
+            if (!target.exists() || target.length() != file.length()) {
+                file.copyTo(target, overwrite = true)
+            }
+            evict(cacheDir, keep = target)
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                target,
+            )
+        }
+
     /** 回到前台时清掉过期文件（MainActivity.onResume），内部有节流 */
     suspend fun cleanupCache() = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()

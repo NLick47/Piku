@@ -52,6 +52,7 @@ data class EhDetail(
     val ratingCount: Int,
     val tags: List<String>,
     val previews: List<EhPreview>,
+    val archiveUrl: String = "",
 )
 
 data class EhPageData(

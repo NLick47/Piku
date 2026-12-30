@@ -2,6 +2,7 @@ package com.piku.client.core.ui.drawer
 
 import com.piku.client.core.privacy.AppLockController
 import com.piku.client.core.ui.sheets.ConfirmDestructiveDialog
+import com.piku.client.core.ui.downloads.downloadSize
 import com.piku.client.core.ui.novelcache.novelCacheSize
 
 import android.widget.Toast
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.GTranslate
 import androidx.compose.material.icons.outlined.History
@@ -138,6 +140,9 @@ fun UserDrawer(
     /** 离线正文缓存：库区常显入口，trailing 报占用 */
     novelCacheBytes: Long = 0L,
     onNovelCacheClick: () -> Unit = {},
+    downloadBytes: Long = 0L,
+    downloadActiveCount: Int = 0,
+    onDownloadsClick: () -> Unit = {},
     /** 头部左侧：主源进个人主页、其它源进账号页、未登录进对应源的登录页 */
     onHeaderClick: () -> Unit,
     /** 头部右侧 chevron 与菜单行：进账号管理页 */
@@ -196,6 +201,9 @@ fun UserDrawer(
                 onTagsClick = onTagsClick,
                 novelCacheBytes = novelCacheBytes,
                 onNovelCacheClick = onNovelCacheClick,
+                downloadBytes = downloadBytes,
+                downloadActiveCount = downloadActiveCount,
+                onDownloadsClick = onDownloadsClick,
                 onHeaderClick = onHeaderClick,
                 onAccountsClick = onAccountsClick,
                 onAccountAction = onAccountAction,
@@ -251,6 +259,9 @@ private fun DrawerPanel(
     onTagsClick: () -> Unit,
     novelCacheBytes: Long,
     onNovelCacheClick: () -> Unit,
+    downloadBytes: Long,
+    downloadActiveCount: Int,
+    onDownloadsClick: () -> Unit,
     onHeaderClick: () -> Unit,
     onAccountsClick: () -> Unit,
     onAccountAction: () -> Unit,
@@ -386,6 +397,21 @@ private fun DrawerPanel(
                     stringResource(R.string.novel_cache_unused)
                 },
                 onClick = onNovelCacheClick,
+                dark = dark,
+                accent = iconAccent,
+            )
+            DrawerMenuRow(
+                icon = Icons.Outlined.Download,
+                label = stringResource(R.string.download_title),
+                trailing = when {
+                    downloadActiveCount > 0 -> stringResource(
+                        R.string.download_drawer_active,
+                        downloadActiveCount,
+                    )
+                    downloadBytes > 0 -> downloadSize(downloadBytes)
+                    else -> stringResource(R.string.download_unused)
+                },
+                onClick = onDownloadsClick,
                 dark = dark,
                 accent = iconAccent,
             )

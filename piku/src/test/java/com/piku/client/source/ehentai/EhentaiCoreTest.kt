@@ -6,6 +6,7 @@ import com.piku.client.core.network.session.PersistentCookieJar
 import com.piku.client.core.network.session.SessionMonitor
 import com.piku.client.source.ehentai.data.link.parseEhLink
 import com.piku.client.source.ehentai.data.remote.EhApi
+import com.piku.client.source.ehentai.data.remote.EhArchiveParser
 import com.piku.client.source.ehentai.data.remote.EhCookieJar
 import com.piku.client.source.ehentai.data.remote.EhSite
 import com.piku.client.source.ehentai.data.remote.EhUrl
@@ -98,6 +99,50 @@ class EhentaiCoreTest {
         jar.clear()
         assertFalse(jar.importCookies("igneous=only"))
         assertFalse(jar.hasIdentity())
+    }
+
+
+    @Test
+    fun archiveParserReadsOptionsFundsAndDownloadLink() {
+        val html = """
+            <div id="db"><div><div>
+              <form method="post" action="archiver.php">
+                <input type="hidden" name="dltype" value="org">
+                <div><input type="submit" value="Download Original Archive"></div>
+              </form>
+              <p><strong>12.3 MiB</strong></p>
+              <div><strong>0</strong> GP</div>
+              <p><a href="#" onclick="return do_hathdl('res')">H@H Archive</a></p>
+              <p>5.2 MiB</p>
+              <p>Free</p>
+              <p>123 GP [1] &nbsp; 456 Credits [2]</p>
+            </div></div></div>
+        """.trimIndent()
+        val options = EhArchiveParser.parseList(html)
+        assertEquals(2, options.options.size)
+        assertEquals("org", options.options[0].id)
+        assertEquals("12.3 MiB", options.options[0].size)
+        assertEquals("0", options.options[0].cost)
+        assertFalse(options.options[0].isHAtH)
+        assertEquals("res", options.options[1].id)
+        assertTrue(options.options[1].isHAtH)
+        assertEquals("123 GP · 456 Credits", options.funds)
+
+        val continueHtml = """
+            <div id="continue"><a href="https://e-hentai.org/archive/abc">Continue</a></div>
+        """.trimIndent()
+        assertEquals(
+            "https://e-hentai.org/archive/abc?start=1",
+            EhArchiveParser.parseDownloadUrl(continueHtml, EhSite.EHENTAI),
+        )
+        assertTrue(
+            runCatching {
+                EhArchiveParser.parseDownloadUrl(
+                    "<p>You do not have enough funds to download this archive.</p>",
+                    EhSite.EHENTAI,
+                )
+            }.exceptionOrNull() is com.piku.client.core.source.ArchiveExportError.InsufficientFunds,
+        )
     }
 
     private class MemoryCookieStore : CookieStore {

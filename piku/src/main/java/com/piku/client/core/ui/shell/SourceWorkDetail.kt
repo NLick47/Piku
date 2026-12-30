@@ -10,6 +10,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Environment
 import android.util.Log
 import android.net.Uri
 import androidx.compose.foundation.Canvas
@@ -26,8 +27,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -64,10 +71,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piku.client.R
 import com.piku.client.core.storage.media.ShareTargets
+import com.piku.client.core.download.DownloadStatus
 import com.piku.client.core.model.Work
 import com.piku.client.core.model.WorkKind
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.model.key
+import com.piku.client.core.ui.detail.ArchiveExportSheet
+import com.piku.client.core.ui.detail.ArchiveExportEvent
 import com.piku.client.core.ui.detail.DETAIL_TOP_BAR_HEIGHT
 import com.piku.client.source.poipiku.ui.detail.DetailSkeleton
 import com.piku.client.core.ui.detail.DetailTopBar
@@ -109,6 +119,7 @@ internal fun SourceWorkDetailScreen(
     onOpenAuthor: (Work) -> Unit,
     /** 点相关作品：压栈进新详情；栈深上限由导航层统一把关 */
     onRelatedClick: (Work) -> Unit,
+    onOpenDownload: (Work) -> Unit = {},
     onPoipikuWorkClick: (Long, Long) -> Unit,
     onTagClick: (String) -> Unit,
     /** 登录墙的「去登录」：进 pixiv 登录页；登录成功弹回本页后 VM 自动重拉 */
@@ -142,6 +153,7 @@ internal fun SourceWorkDetailScreen(
     // 保存权限（Q 以下）：与 poipiku 详情同一套 launcher + 待办标记
     var pendingSavePage by remember { mutableStateOf(-1) }
     var pendingSaveAll by remember { mutableStateOf(false) }
+    var pendingArchiveOpen by remember { mutableStateOf(false) }
     fun hasSavePermission(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(
@@ -152,14 +164,17 @@ internal fun SourceWorkDetailScreen(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         val page = pendingSavePage
+        val openArchive = pendingArchiveOpen
         when {
+            granted && openArchive -> viewModel.openArchiveSheet()
             granted && pendingSaveAll -> viewModel.saveAllImages()
             granted && page >= 0 -> viewModel.saveImage(page)
-            !granted && (page >= 0 || pendingSaveAll) ->
+            !granted && (page >= 0 || pendingSaveAll || openArchive) ->
                 scope.launch { snackbarHostState.showSnackbar(savePermissionMessage) }
         }
         pendingSavePage = -1
         pendingSaveAll = false
+        pendingArchiveOpen = false
     }
     fun requestSaveImage(page: Int) {
         if (hasSavePermission()) {
@@ -177,9 +192,34 @@ internal fun SourceWorkDetailScreen(
             permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
     }
+    fun requestOpenArchive() {
+        if (hasSavePermission()) {
+            viewModel.openArchiveSheet()
+        } else {
+            pendingArchiveOpen = true
+            permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
 
     LaunchedEffect(work.id) {
         viewModel.shareSheetDismiss.collect { imageActionPage = -1 }
+    }
+
+    LaunchedEffect(work.id) {
+        viewModel.archiveEvents.collect { event ->
+            when (event) {
+                is ArchiveExportEvent.Download -> {
+                    val started = enqueueArchiveDownload(context, work, event.url)
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            context.getString(
+                                if (started) R.string.archive_started else R.string.archive_download_failed,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
     }
 
     // 分享准备完成 → 拉起分享（定向不可解析静静回落系统面板；只有确认未安装才提示）——与 poipiku 同逻辑
@@ -558,6 +598,53 @@ internal fun SourceWorkDetailScreen(
             titleVisible = scrolled,
             menuGroups = buildList {
                 val description = detail?.description.orEmpty()
+                if (state.downloadSupported && work.kind != WorkKind.NOVEL) {
+                    val download = state.download
+                    add(
+                        listOf(
+                            MoreMenuAction(
+                                label = stringResource(
+                                    when (download?.status) {
+                                        null -> R.string.download_action_start
+                                        DownloadStatus.QUEUED,
+                                        DownloadStatus.DOWNLOADING -> R.string.download_action_pause
+
+                                        DownloadStatus.PAUSED -> R.string.download_action_resume
+                                        DownloadStatus.FAILED -> R.string.download_action_retry
+                                        DownloadStatus.COMPLETED -> R.string.download_action_read
+                                    },
+                                ),
+                                icon = when (download?.status) {
+                                    DownloadStatus.QUEUED,
+                                    DownloadStatus.DOWNLOADING -> Icons.Outlined.Pause
+
+                                    DownloadStatus.PAUSED -> Icons.Outlined.PlayArrow
+                                    DownloadStatus.FAILED -> Icons.Outlined.Refresh
+                                    DownloadStatus.COMPLETED -> Icons.Outlined.DownloadDone
+                                    null -> Icons.Outlined.Download
+                                },
+                                onClick = {
+                                    if (download?.status == DownloadStatus.COMPLETED) {
+                                        onOpenDownload(work)
+                                    } else {
+                                        viewModel.onDownloadAction()
+                                    }
+                                },
+                            ),
+                        ),
+                    )
+                }
+                if (state.archiveSupported) {
+                    add(
+                        listOf(
+                            MoreMenuAction(
+                                label = stringResource(R.string.archive_action),
+                                icon = Icons.Outlined.Archive,
+                                onClick = ::requestOpenArchive,
+                            ),
+                        ),
+                    )
+                }
                 add(
                     buildList {
                         add(
@@ -704,5 +791,37 @@ internal fun SourceWorkDetailScreen(
                 },
             )
         }
+        if (state.archiveSheet.visible) {
+            ArchiveExportSheet(
+                state = state.archiveSheet,
+                dark = dark,
+                onDismiss = viewModel::dismissArchiveSheet,
+                onSelect = viewModel::downloadArchive,
+                onLoginClick = {
+                    viewModel.dismissArchiveSheet()
+                    onLoginClick()
+                },
+                onRetry = viewModel::openArchiveSheet,
+            )
+        }
     }
 }
+
+private fun enqueueArchiveDownload(context: android.content.Context, work: Work, url: String): Boolean =
+    runCatching {
+        val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
+            ?: return false
+        val title = work.title.ifBlank { "gallery-${work.id}" }
+        val safeTitle = title.replace(Regex("""[\\/:*?\"<>|]"""), "_").trim().take(80).ifBlank { "gallery" }
+        val fileName = "${work.id}-$safeTitle.zip"
+        val request = android.app.DownloadManager.Request(Uri.parse(url))
+            .setMimeType("application/zip")
+            .setTitle(title)
+            .setDescription(fileName)
+            .setNotificationVisibility(
+                android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
+            )
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+        manager.enqueue(request)
+        true
+    }.getOrDefault(false)

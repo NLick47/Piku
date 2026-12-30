@@ -133,6 +133,8 @@ class PixivContentSource @Inject constructor(
 
     override val gatesAdultContent = false
 
+    override val supportsImageDownload = true
+
     override suspend fun workPages(work: Work): Result<List<SourceWorkPage>> =
         repository.workPages(work.id)
 

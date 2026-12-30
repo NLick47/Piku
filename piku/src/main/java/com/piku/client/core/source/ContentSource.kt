@@ -78,6 +78,12 @@ interface ContentSource {
 
     val lazyPages: SourceLazyPages? get() = null
 
+    /** 是否支持整部图文作品离线下载；需要源能从作品解析出逐页图片地址 */
+    val supportsImageDownload: Boolean get() = false
+
+    /** 源提供的整部作品归档/压缩包导出能力；null = 不支持 */
+    val archiveExport: SourceArchiveExport? get() = null
+
     val contentInvalidation: Flow<Unit>? get() = null
 
     /** 应用内看图的作品页列表；只有声明 [SourceWorkOpen.InAppViewer] 的源会被调到 */

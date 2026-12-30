@@ -28,6 +28,9 @@ object EhDetailParser {
         """href="(?:https?:)?//(?:e-hentai\.org|exhentai\.org)?/?s/([0-9a-f]{10})/(\d+)-(\d+)""",
         RegexOption.IGNORE_CASE,
     )
+    private val ARCHIVE_LINK = Regex(
+        """<a[^<>]*onclick="return popUp\('([^']+)'[^)]+\)">Archive Download</a>""",
+    )
 
     fun parse(html: String, gid: Long): EhDetail {
         EhHtml.checkErrors(html)
@@ -74,6 +77,12 @@ object EhDetailParser {
             ratingCount = ratingCount,
             tags = parseTags(html),
             previews = previews,
+            archiveUrl = ARCHIVE_LINK.find(html)
+                ?.groupValues
+                ?.getOrNull(1)
+                ?.let(EhHtml::unescape)
+                ?.trim()
+                .orEmpty(),
         )
     }
 

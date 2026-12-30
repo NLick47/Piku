@@ -60,6 +60,19 @@ object EhUrl {
 
     fun uploader(site: EhSite, name: String): String = site.rootUrl + "uploader/" + encodePath(name)
 
+    fun archive(site: EhSite, gid: Long, token: String): String =
+        site.rootUrl + "archiver.php?gid=$gid&token=" + encodeQuery(token)
+
+    fun absolute(site: EhSite, raw: String): String {
+        val value = raw.trim()
+        return when {
+            value.startsWith("http://") || value.startsWith("https://") -> value
+            value.startsWith("//") -> "https:$value"
+            value.startsWith("/") -> site.origin + value
+            else -> site.rootUrl + value
+        }
+    }
+
     fun popular(site: EhSite): String = site.rootUrl + "popular"
 
     fun toplist(site: EhSite, page: Int, tl: String = EhConfig.TOPLIST_DEFAULT): String {

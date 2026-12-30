@@ -94,6 +94,10 @@ class EhContentSource @Inject constructor(
 
     override val lazyPages: SourceLazyPages = repository
 
+    override val supportsImageDownload = true
+
+    override val archiveExport = EhArchiveExport(repository)
+
     override val contentInvalidation: Flow<Unit> = session.site.drop(1).map { }
 
     override suspend fun page(

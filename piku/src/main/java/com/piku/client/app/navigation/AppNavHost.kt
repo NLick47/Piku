@@ -30,12 +30,15 @@ import com.piku.client.core.model.FollowUser
 import com.piku.client.core.model.Work
 import com.piku.client.core.model.WorkKind
 import com.piku.client.core.model.WorkSource
+import com.piku.client.core.model.key
 import com.piku.client.core.source.AuthorPageStyle
 import com.piku.client.core.source.SourceAuthRoutes
 import com.piku.client.core.source.SourceAuthorOpen
 import com.piku.client.core.source.SourceLink
 import com.piku.client.core.source.SourceWorkOpen
 import com.piku.client.source.pixiv.ui.author.AuthorProfileScreen
+import com.piku.client.core.ui.downloads.DownloadReaderScreen
+import com.piku.client.core.ui.downloads.DownloadsScreen
 import com.piku.client.core.ui.feature.collection.CollectionScreen
 import com.piku.client.source.poipiku.ui.detail.DetailScreen
 import com.piku.client.core.reader.rememberWorkDetailPrefetch
@@ -79,6 +82,8 @@ object Routes {
     const val EHENTAI_COOKIE_LOGIN = "ehentai_cookie_login"
     const val NOVEL_CACHE = "novel_cache"
     const val NOVEL_CACHE_READER = "novel_cache_read/{source}/{workId}"
+    const val DOWNLOADS = "downloads"
+    const val DOWNLOAD_READER = "download_read/{source}/{workId}"
     const val HOME = "home"
     const val COLLECTION = "collection"
     const val DETAIL = "detail/{authorId}/{workId}?thumb={thumb}"
@@ -136,6 +141,9 @@ object Routes {
     /** 从缓存直接打开阅读器：不经过详情页，断网也能用 */
     fun novelCacheReader(source: WorkSource, workId: String) =
         "novel_cache_read/${source.name}/$workId"
+
+    fun downloadReader(source: WorkSource, workId: String) =
+        "download_read/${source.name}/$workId"
 
     /** 管理页删除成功后写回用户主页的标记（SavedStateHandle 返回结果模式） */
     const val KEY_POSTS_CHANGED = "my_posts_changed"
@@ -393,6 +401,24 @@ fun AppNavHost(
                 onOpenWork = { work -> openWork(work) },
             )
         }
+        composable(Routes.DOWNLOADS) {
+            DownloadsScreen(
+                onBack = safePopBack,
+                onOpenWork = { work -> openWork(work) },
+                onOpenReader = { key ->
+                    navController.navigate(Routes.downloadReader(key.source, key.workId))
+                },
+            )
+        }
+        composable(
+            route = Routes.DOWNLOAD_READER,
+            arguments = listOf(
+                navArgument("source") { type = NavType.StringType },
+                navArgument("workId") { type = NavType.StringType },
+            ),
+        ) {
+            DownloadReaderScreen(onClose = safePopBack)
+        }
         composable(
             route = Routes.NOVEL_CACHE_READER,
             arguments = listOf(
@@ -488,6 +514,10 @@ fun AppNavHost(
                     onNovelCacheOpen = {
                         backStackEntry.savedStateHandle[KEY_SHOULD_REOPEN_DRAWER] = true
                         navController.navigate(Routes.NOVEL_CACHE)
+                    },
+                    onDownloadsOpen = {
+                        backStackEntry.savedStateHandle[KEY_SHOULD_REOPEN_DRAWER] = true
+                        navController.navigate(Routes.DOWNLOADS)
                     },
                 )
             }
@@ -816,6 +846,11 @@ fun AppNavHost(
                     onHomeClick = safePopToHome,
                     onOpenAuthor = openAuthorOfWork,
                     onRelatedClick = openRelatedSourceWork,
+                    onOpenDownload = { work ->
+                        navController.navigate(
+                            Routes.downloadReader(work.source, work.key.workId),
+                        )
+                    },
                     onPoipikuWorkClick = { authorId, workId ->
                         navController.navigate(Routes.detail(authorId, workId))
                     },
@@ -824,7 +859,10 @@ fun AppNavHost(
                             Routes.search("#$tag", tag = tag, source = work.source),
                         )
                     },
-                    onLoginClick = { navController.navigate(Routes.PIXIV_LOGIN) },
+                    onLoginClick = {
+                        val route = sourceOpen.loginRoute(work.source)
+                        navController.navigate(route ?: Routes.LOGIN)
+                    },
                 )
             }
         }

@@ -8,6 +8,9 @@ import com.piku.client.R
 import com.piku.client.core.data.BookmarkMirrorRepository
 import com.piku.client.core.data.FavoriteRepository
 import com.piku.client.core.data.ThumbnailResolver
+import com.piku.client.core.download.DownloadItem
+import com.piku.client.core.download.DownloadRepository
+import com.piku.client.core.download.DownloadStatus
 import com.piku.client.core.model.AppError
 import com.piku.client.core.model.AppLanguage
 import com.piku.client.core.model.AuthStatus
@@ -30,7 +33,10 @@ import com.piku.client.core.network.image.ImageRouteController
 import com.piku.client.core.network.image.ImageUpstream
 import com.piku.client.core.reader.ImageShareRequest
 import com.piku.client.core.reader.ViewerImage
+import com.piku.client.core.source.ArchiveExportError
 import com.piku.client.core.source.ContentSource
+import com.piku.client.core.source.SourceArchiveOption
+import com.piku.client.core.source.SourceArchiveRequest
 import com.piku.client.core.source.SourceAuthRegistry
 import com.piku.client.core.source.SourceLazyPages
 import com.piku.client.core.source.SourceRegistry
@@ -52,6 +58,8 @@ import com.piku.client.core.translation.NovelTranslationController
 import com.piku.client.core.translation.TagsTranslationController
 import com.piku.client.core.translation.TranslationRepository
 import com.piku.client.core.ui.common.toFeedErrorRes
+import com.piku.client.core.ui.detail.ArchiveExportEvent
+import com.piku.client.core.ui.detail.ArchiveSheetState
 import com.piku.client.core.ui.detail.diagImageUrl
 import com.piku.client.core.usecase.AddCustomTagUseCase
 import com.piku.client.core.usecase.ObserveCustomTagsUseCase
@@ -70,6 +78,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -104,6 +113,7 @@ class SourceWorkDetailViewModel @Inject constructor(
     private val addCustomTagUseCase: AddCustomTagUseCase,
     private val removeCustomTagUseCase: RemoveCustomTagUseCase,
     private val novelCache: NovelCacheRepository,
+    private val downloadRepository: DownloadRepository,
 ) : ViewModel() {
 
     /** 保存/分享结果的就地提示，由宿主 SnackbarHost 呈现（与 poipiku 详情同款通道） */
@@ -187,6 +197,10 @@ class SourceWorkDetailViewModel @Inject constructor(
         /** 是否有可用的正文模型，宁缺毋滥：无则阅读器不给翻译入口 */
         val hasNovelModel: Boolean = false,
         val imageProgressPage: Int = 0,
+        val download: DownloadItem? = null,
+        val downloadSupported: Boolean = false,
+        val archiveSheet: ArchiveSheetState = ArchiveSheetState(),
+        val archiveSupported: Boolean = false,
     ) {
         val hasTranslation: Boolean get() = detail?.translated?.hasAny == true
 
@@ -241,9 +255,13 @@ class SourceWorkDetailViewModel @Inject constructor(
     private var tagSource = WorkSource.PIXIV
     private var tagSourceJob: Job? = null
     private var favoriteCollectorsWired = false
+    private var downloadJob: Job? = null
     private var pixivStateLoadedForWork: Long = -1
     private val _shareRequest = MutableStateFlow<ImageShareRequest?>(null)
     val shareRequest: StateFlow<ImageShareRequest?> = _shareRequest.asStateFlow()
+    private val _archiveEvents = MutableSharedFlow<ArchiveExportEvent>(extraBufferCapacity = 1)
+    val archiveEvents = _archiveEvents.asSharedFlow()
+    private var archiveJob: Job? = null
     /** 失败时收起面板的一次性事件。replay=0：依赖「面板打开期间 collector 必在」——失败只发生在点击后的下载流程里 */
     private val _shareSheetDismiss = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val shareSheetDismiss: kotlinx.coroutines.flow.SharedFlow<Unit> = _shareSheetDismiss.asSharedFlow()
@@ -441,6 +459,11 @@ class SourceWorkDetailViewModel @Inject constructor(
         imageTranslateJob?.cancel()
         wireFavoriteCollectors(work)
         refreshPixivSocialState()
+        archiveJob?.cancel()
+        archiveJob = null
+        val source = sourceRegistry.byIdOrNull(work.source)
+        val downloadSupported = work.kind != WorkKind.NOVEL && source?.supportsImageDownload == true
+        val archiveSupported = source?.archiveExport != null
         // 秒进：列表里自带的标题/作者/缩略图先上屏打底，接口回来再补全简介/统计/清晰图。
         // 只重置本次要重新拉的字段；init 期 collect 写入的运行时开关、阅读器设置、
         // 收藏夹与自定义标签一律保留——整表 new 一个 UiState 就会把它们悄悄清零
@@ -482,6 +505,10 @@ class SourceWorkDetailViewModel @Inject constructor(
                 cache = NovelCacheUiState.Hidden,
                 novelProgressPercent = 0,
                 imageProgressPage = settingsRepository.getImageProgress(work.key),
+                download = null,
+                downloadSupported = downloadSupported,
+                archiveSheet = ArchiveSheetState(),
+                archiveSupported = archiveSupported,
                 detail = WorkDetail(
                     title = work.title,
                     authorName = work.authorName,
@@ -495,6 +522,7 @@ class SourceWorkDetailViewModel @Inject constructor(
                 ),
             )
         }
+        wireDownload(work, downloadSupported)
         viewModelScope.launch {
             try {
                 // 按作品自己的源取页：跨源列表（收藏/历史）点进来的作品不必等于当前首页源
@@ -1041,6 +1069,144 @@ class SourceWorkDetailViewModel @Inject constructor(
                 _ui.update { it.copy(workFavoriteFolderIds = folderIds) }
             }
         }
+    }
+
+    private fun wireDownload(work: Work, supported: Boolean) {
+        downloadJob?.cancel()
+        downloadJob = null
+        if (!supported) return
+        downloadJob = viewModelScope.launch {
+            downloadRepository.observe(work.key).collect { item ->
+                _ui.update { it.copy(download = item) }
+            }
+        }
+    }
+
+    fun onDownloadAction() {
+        val work = currentWork ?: return
+        if (!_ui.value.downloadSupported) return
+        val status = _ui.value.download?.status
+        viewModelScope.launch {
+            when (status) {
+                null, DownloadStatus.PAUSED, DownloadStatus.FAILED -> {
+                    downloadRepository.enqueue(work)
+                    feedback.show(R.string.download_started)
+                }
+                DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> {
+                    downloadRepository.pause(work.key)
+                    feedback.show(R.string.download_paused_toast)
+                }
+                DownloadStatus.COMPLETED -> Unit
+            }
+        }
+    }
+
+    fun openArchiveSheet() {
+        val work = currentWork ?: return
+        val exporter = sourceRegistry.byIdOrNull(work.source)?.archiveExport ?: return
+        archiveJob?.cancel()
+        archiveJob = null
+        if (!sourceAuthRegistry.isLoggedIn(work.source)) {
+            _ui.update {
+                it.copy(archiveSheet = ArchiveSheetState(visible = true, loginRequired = true))
+            }
+            return
+        }
+        _ui.update {
+            it.copy(archiveSheet = ArchiveSheetState(visible = true, loading = true))
+        }
+        archiveJob = viewModelScope.launch {
+            exporter.list(work).fold(
+                onSuccess = { result ->
+                    _ui.update { state ->
+                        if (!state.archiveSheet.visible) {
+                            state
+                        } else {
+                            state.copy(
+                                archiveSheet = state.archiveSheet.copy(
+                                    loading = false,
+                                    options = result.options,
+                                    funds = result.funds,
+                                    errorRes = null,
+                                    loginRequired = false,
+                                ),
+                            )
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    _ui.update { state ->
+                        if (!state.archiveSheet.visible) {
+                            state
+                        } else {
+                            state.copy(
+                                archiveSheet = state.archiveSheet.copy(
+                                    loading = false,
+                                    errorRes = archiveErrorRes(error),
+                                    loginRequired = error is AppError.LoginRequired,
+                                ),
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    fun dismissArchiveSheet() {
+        archiveJob?.cancel()
+        archiveJob = null
+        _ui.update {
+            if (it.archiveSheet == ArchiveSheetState()) it else it.copy(archiveSheet = ArchiveSheetState())
+        }
+    }
+
+    fun downloadArchive(option: SourceArchiveOption) {
+        val work = currentWork ?: return
+        val exporter = sourceRegistry.byIdOrNull(work.source)?.archiveExport ?: return
+        if (_ui.value.archiveSheet.requesting != null) return
+        archiveJob?.cancel()
+        _ui.update {
+            it.copy(archiveSheet = it.archiveSheet.copy(requesting = option, errorRes = null))
+        }
+        archiveJob = viewModelScope.launch {
+            exporter.request(work, option).fold(
+                onSuccess = { request ->
+                    when (request) {
+                        is SourceArchiveRequest.Download -> {
+                            _ui.update { it.copy(archiveSheet = ArchiveSheetState()) }
+                            _archiveEvents.tryEmit(ArchiveExportEvent.Download(request.url))
+                        }
+                        SourceArchiveRequest.Requested -> {
+                            _ui.update { it.copy(archiveSheet = ArchiveSheetState()) }
+                            feedback.show(R.string.archive_requested)
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    _ui.update { state ->
+                        state.copy(
+                            archiveSheet = state.archiveSheet.copy(
+                                requesting = null,
+                                errorRes = archiveErrorRes(error),
+                                loginRequired = error is AppError.LoginRequired,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    private fun archiveErrorRes(error: Throwable): Int = when (error) {
+        is ArchiveExportError.InsufficientFunds -> R.string.archive_error_funds
+        is ArchiveExportError.NoHAtHClient -> R.string.archive_error_hath
+        is ArchiveExportError.Unavailable -> R.string.archive_error_unavailable
+        is AppError.LoginRequired -> R.string.archive_login_required
+        is AppError.ChallengeRequired -> R.string.ehentai_error_challenge
+        is AppError.IpBanned -> R.string.ehentai_error_banned
+        is AppError.Network -> R.string.home_error_network
+        else -> R.string.archive_error_failed
     }
 
     /**
