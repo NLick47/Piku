@@ -1,6 +1,7 @@
 package com.piku.client.core.ui.offline
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Pause
@@ -51,6 +52,7 @@ import com.piku.client.core.ui.novelcache.NovelCacheContent
 import com.piku.client.core.ui.novelcache.NovelCacheSelectionHeader
 import com.piku.client.core.ui.novelcache.NovelCacheViewModel
 import com.piku.client.core.ui.sheets.ConfirmDestructiveDialog
+import com.piku.client.core.ui.theme.GlassBarBgDark
 import com.piku.client.core.ui.theme.GlassHeaderTintDark
 import com.piku.client.core.ui.theme.GlassHeaderTintLight
 import com.piku.client.core.ui.theme.HomeBgBottomDark
@@ -59,6 +61,7 @@ import com.piku.client.core.ui.theme.HomeBgTopDark
 import com.piku.client.core.ui.theme.HomeBgTopLight
 import com.piku.client.core.ui.theme.LocalDarkTheme
 import com.piku.client.core.ui.theme.PikuColors
+import com.piku.client.core.ui.theme.SoftBorderDark
 
 @Composable
 fun OfflineLibraryScreen(
@@ -111,12 +114,6 @@ fun OfflineLibraryScreen(
                 onDelete = { confirmNovelDeleteSelected = true },
             )
         } else {
-            OfflineHeader(
-                count = totalCount,
-                totalBytes = totalBytes,
-                dark = dark,
-                onBack = onBack,
-            )
             val showDownloadToggle =
                 tab == OfflineTab.IMAGES &&
                     (downloadsState.activeCount > 0 || downloadsState.resumableCount > 0)
@@ -126,7 +123,7 @@ fun OfflineLibraryScreen(
                 tab == OfflineTab.NOVELS && novelItems.isNotEmpty() -> Icons.Outlined.DeleteSweep
                 else -> null
             }
-            val actionDescription: String? = when {
+            val actionLabel: String? = when {
                 showDownloadToggle -> stringResource(
                     if (pauseActive) R.string.download_pause_all else R.string.download_resume_all,
                 )
@@ -143,13 +140,19 @@ fun OfflineLibraryScreen(
                 }
                 else -> null
             }
+            OfflineHeader(
+                count = totalCount,
+                totalBytes = totalBytes,
+                dark = dark,
+                onBack = onBack,
+                actionIcon = actionIcon,
+                actionLabel = actionLabel,
+                onAction = onAction,
+            )
             OfflineTabBar(
                 selected = tab,
                 imageCount = downloadsState.items.size,
                 novelCount = novelItems.size,
-                actionIcon = actionIcon,
-                actionDescription = actionDescription,
-                onAction = onAction,
                 onSelect = { target ->
                     requestedTab = when (target) {
                         OfflineTab.IMAGES -> "images"
@@ -239,6 +242,9 @@ private fun OfflineHeader(
     totalBytes: Long,
     dark: Boolean,
     onBack: () -> Unit,
+    actionIcon: ImageVector?,
+    actionLabel: String?,
+    onAction: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier
@@ -249,7 +255,7 @@ private fun OfflineHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 4.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PikuBackButton(
@@ -279,6 +285,38 @@ private fun OfflineHeader(
                     fontSize = 11.sp,
                 )
             }
+            if (actionIcon != null && actionLabel != null && onAction != null) {
+                val shape = RoundedCornerShape(16.dp)
+                Row(
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clip(shape)
+                        .background(if (dark) GlassBarBgDark else PikuColors.surfaceSoft)
+                        .border(
+                            0.5.dp,
+                            if (dark) SoftBorderDark else PikuColors.border,
+                            shape,
+                        )
+                        .clickable(onClick = onAction)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = actionIcon,
+                        contentDescription = null,
+                        tint = PikuColors.textSecondary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = actionLabel,
+                        color = PikuColors.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
         Box(
             modifier = Modifier
@@ -294,43 +332,16 @@ private fun OfflineTabBar(
     selected: OfflineTab,
     imageCount: Int,
     novelCount: Int,
-    actionIcon: ImageVector?,
-    actionDescription: String?,
-    onAction: (() -> Unit)?,
     onSelect: (OfflineTab) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PikuSegmented(
-            labels = listOf(
-                stringResource(R.string.offline_tab_images, imageCount),
-                stringResource(R.string.offline_tab_novels, novelCount),
-            ),
-            selectedIndex = selected.ordinal,
-            onSelect = { onSelect(OfflineTab.entries[it]) },
-            modifier = Modifier.weight(1f),
-            height = 36.dp,
-        )
-        if (actionIcon != null && onAction != null) {
-            Spacer(Modifier.width(4.dp))
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onAction),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = actionIcon,
-                    contentDescription = actionDescription,
-                    tint = PikuColors.textSecondary,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-        }
-    }
+    PikuSegmented(
+        labels = listOf(
+            stringResource(R.string.offline_tab_images, imageCount),
+            stringResource(R.string.offline_tab_novels, novelCount),
+        ),
+        selectedIndex = selected.ordinal,
+        onSelect = { onSelect(OfflineTab.entries[it]) },
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
+        height = 36.dp,
+    )
 }
