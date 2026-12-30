@@ -839,12 +839,15 @@ fun AppNavHost(
                     sourceKey = a.getString("key").orEmpty(),
                 )
             }
+            val authorClickable = sourceOpen.authorPage(work)
+                .let { it != null && it !is SourceAuthorOpen.External }
             ProvideNavSharedScope(sharedScope, this) {
                 SourceWorkDetailScreen(
                     work = work,
                     onBack = safePopBack,
                     onHomeClick = safePopToHome,
                     onOpenAuthor = openAuthorOfWork,
+                    authorClickable = authorClickable,
                     onRelatedClick = openRelatedSourceWork,
                     onOpenDownload = { work ->
                         navController.navigate(

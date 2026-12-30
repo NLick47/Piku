@@ -142,6 +142,7 @@ internal fun PixivDetailContent(
     /** 该页有图成功上屏：把 painter 交出去，看图器拿它当零延迟垫底 */
     onImageShown: ((Int, Painter) -> Unit)? = null,
     onAuthorClick: () -> Unit,
+    authorClickable: Boolean = true,
     onTagClick: (String) -> Unit,
     /** 已加入个人标签的标签名（PIXIV 那一份） */
     customTags: Set<String> = emptySet(),
@@ -247,6 +248,7 @@ internal fun PixivDetailContent(
                     dark = dark,
                     language = language,
                     onAuthorClick = onAuthorClick,
+                    authorClickable = authorClickable,
                     onTagClick = onTagClick,
                     customTags = customTags,
                     onToggleCustomTag = onToggleCustomTag,
@@ -283,6 +285,7 @@ private fun OverviewCard(
     dark: Boolean,
     language: AppLanguage,
     onAuthorClick: () -> Unit,
+    authorClickable: Boolean,
     onTagClick: (String) -> Unit,
     customTags: Set<String>,
     onToggleCustomTag: (String) -> Unit,
@@ -326,6 +329,7 @@ private fun OverviewCard(
             followSending = followSending,
             followQuiet = followQuiet,
             onFollowClick = onFollowClick,
+            authorClickable = authorClickable,
         )
         DescriptionBlock(
             detail = detail,

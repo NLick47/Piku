@@ -112,6 +112,7 @@ internal fun SourceWorkDetailScreen(
     /** 顶栏「回首页」：弹回首页（跨过中间的收藏/历史等页面），与 poipiku 详情同语义 */
     onHomeClick: () -> Unit,
     onOpenAuthor: (Work) -> Unit,
+    authorClickable: Boolean = true,
     /** 点相关作品：压栈进新详情；栈深上限由导航层统一把关 */
     onRelatedClick: (Work) -> Unit,
     onOpenDownload: (Work) -> Unit = {},
@@ -448,6 +449,7 @@ internal fun SourceWorkDetailScreen(
                     onAuthorClick = {
                         onOpenAuthor(work.copy(authorUser = detail.authorUser.ifBlank { work.authorUser }))
                     },
+                    authorClickable = authorClickable,
                     imageTranslated = state.showTranslatedImage,
                     imageTranslatingPage = state.imageTranslatingPage,
                     translatedImages = state.translatedImages,
