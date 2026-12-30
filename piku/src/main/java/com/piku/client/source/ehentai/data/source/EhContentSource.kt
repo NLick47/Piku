@@ -8,9 +8,7 @@ import com.piku.client.core.model.WorkSource
 import com.piku.client.core.model.WorkStats
 import com.piku.client.core.source.ContentSource
 import com.piku.client.core.source.SourceAuthorOpen
-import com.piku.client.core.source.SourceFacet
 import com.piku.client.core.source.SourceFacetGroup
-import com.piku.client.core.source.SourceFacetStyle
 import com.piku.client.core.source.SourceFeed
 import com.piku.client.core.source.SourceLazyPages
 import com.piku.client.core.source.SourcePage
@@ -63,34 +61,7 @@ class EhContentSource @Inject constructor(
         ),
     )
 
-    override val facets = listOf(
-        SourceFacetGroup(
-            id = EhOptions.GROUP_CATEGORY,
-            style = SourceFacetStyle.Dropdown,
-            labelRes = R.string.ehentai_facet_category,
-            feedId = FEED_LATEST,
-            options = EhOptions.CATEGORY_OPTIONS.map { option ->
-                SourceFacet(
-                    id = option.id,
-                    labelRes = option.labelRes,
-                    selectedByDefault = option.id == EhOptions.OPTION_ALL,
-                )
-            },
-        ),
-        SourceFacetGroup(
-            id = EhOptions.GROUP_LANGUAGE,
-            style = SourceFacetStyle.Dropdown,
-            labelRes = R.string.ehentai_facet_language,
-            feedId = FEED_LATEST,
-            options = EhOptions.LANGUAGE_OPTIONS.map { option ->
-                SourceFacet(
-                    id = option.id,
-                    labelRes = option.labelRes,
-                    selectedByDefault = option.id == EhOptions.OPTION_ALL,
-                )
-            },
-        ),
-    )
+    override val facets: List<SourceFacetGroup> = emptyList()
 
     override val lazyPages: SourceLazyPages = repository
 
