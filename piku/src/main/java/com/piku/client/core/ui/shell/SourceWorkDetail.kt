@@ -314,7 +314,7 @@ internal fun SourceWorkDetailScreen(
                     )
                 } else {
                     Text(
-                        text = stringResource(R.string.home_error_network),
+                        text = stringResource(state.errorRes ?: R.string.home_error_network),
                         color = PikuColors.textSecondary,
                         fontSize = 13.sp,
                     )
@@ -384,7 +384,10 @@ internal fun SourceWorkDetailScreen(
                     initialImagePage = state.imageProgressPage,
                     // 列表卡带了作品真实宽高：图区首帧就按真比例摆，别按方裁缩略图的比例摆
                     knownAspect = work.thumbAspectOrNull(),
+                    prefetchEnabled = viewerPage < 0,
                     onImageShown = { page, painter -> shownPainters[page] = painter },
+                    onImageLoaded = viewModel::onImageLoaded,
+                    onImageError = viewModel::onImageError,
                     // 点击随时放行：viewerImages 在页表没回来时用屏上打底图兜底，页表到了自动补全
                     onImageClick = { page ->
                         val images = viewModel.viewerImages
@@ -395,6 +398,7 @@ internal fun SourceWorkDetailScreen(
                                 "viewer open page=$page pagesReady=${state.pages.isNotEmpty()} " +
                                     "underlay=${item?.thumbnailUrl} full=${item?.fullUrl}",
                             )
+                            viewModel.requestLazyPage(page)
                             viewerPage = page
                         }
                     },
@@ -521,7 +525,7 @@ internal fun SourceWorkDetailScreen(
         // 相关作品点开 = 导航层压栈新的 SOURCE_DETAIL（每层独立 VM），本层不再自己叠浮层
 
         // 层级与 poipiku 详情一致：顶栏先渲染，看图器盖过它，Snackbar 盖过看图器
-        if (work.source == WorkSource.PIXIV && work.kind != WorkKind.NOVEL) {
+        if ((work.source == WorkSource.PIXIV || work.source == WorkSource.EHENTAI) && work.kind != WorkKind.NOVEL) {
             BookmarkHeartFab(
                 hidden = heartFabHidden,
                 favorited = state.isFavorite,
@@ -536,7 +540,7 @@ internal fun SourceWorkDetailScreen(
             isScrolling = isScrolling,
             onGoTop = { scrollState.scrollToTopSmart(scope) },
             dark = dark,
-            bottomExtra = if (work.source == WorkSource.PIXIV && work.kind != WorkKind.NOVEL && !heartFabHidden) {
+            bottomExtra = if ((work.source == WorkSource.PIXIV || work.source == WorkSource.EHENTAI) && work.kind != WorkKind.NOVEL && !heartFabHidden) {
                 HeartFabBackToTopGap
             } else {
                 0.dp
@@ -624,6 +628,8 @@ internal fun SourceWorkDetailScreen(
             hintSeen = viewModel::mangaHintSeen,
             markHintSeen = viewModel::markMangaHintSeen,
             onReplayHints = viewModel::resetMangaHints,
+            onImageError = viewModel::onImageError,
+            onImageLoaded = viewModel::onImageLoaded,
         )
         // 阅读器盖在顶栏与详情之上，与 poipiku 详情页同级
         // 分章源（AO3）的正文在 chapters 里、novelText 为空：两者有一个就够开阅读器

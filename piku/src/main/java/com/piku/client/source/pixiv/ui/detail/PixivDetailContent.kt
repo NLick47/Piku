@@ -42,7 +42,6 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -137,6 +136,7 @@ internal fun PixivDetailContent(
     initialImagePage: Int = 0,
     /** 作品真实宽高比（列表卡带的宽高）：图区首帧就按它摆好，不再按缩略图裁切比例"长大" */
     knownAspect: Float? = null,
+    prefetchEnabled: Boolean = true,
     onImageClick: (Int) -> Unit,
     onImageLongPress: (Int) -> Unit,
     /** 该页有图成功上屏：把 painter 交出去，看图器拿它当零延迟垫底 */
@@ -176,6 +176,8 @@ internal fun PixivDetailContent(
     onBookmarkLongPress: () -> Unit = {},
     onFollowClick: () -> Unit = {},
     onHeartFabHiddenChange: (Boolean) -> Unit = {},
+    onImageLoaded: ((Int, String) -> Unit)? = null,
+    onImageError: ((Int, String) -> Unit)? = null,
 ) {
     var contentHeightPx by remember { mutableFloatStateOf(0f) }
     var cardBottomPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
@@ -205,10 +207,13 @@ internal fun PixivDetailContent(
                     sourceThumbnailUrl = sourceThumbnailUrl,
                     initialImagePage = initialImagePage,
                     knownAspect = knownAspect,
+                    prefetchEnabled = prefetchEnabled,
                     fullBleed = true,
                     onImageClick = onImageClick,
                     onImageLongPress = onImageLongPress,
                     onImageShown = onImageShown,
+                    onImageLoaded = onImageLoaded,
+                    onImageError = onImageError,
                     // pixiv 没有密码、小说与访问门，这几路回调留空
                     onWorkClick = { _, _, _ -> },
                     password = "",

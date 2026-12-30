@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.ui.theme.ErrorRedDark
 import com.piku.client.core.ui.theme.ErrorRedLight
@@ -105,8 +105,8 @@ fun FollowPillButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (sending) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(12.dp),
+            PikuLoadingIndicator(
+                size = 12.dp,
                 color = contentColor,
                 strokeWidth = 1.5.dp,
             )

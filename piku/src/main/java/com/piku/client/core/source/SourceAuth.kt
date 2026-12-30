@@ -74,4 +74,6 @@ object SourceAuthRoutes {
     const val PIXIV_LOGIN = "pixiv_login"
 
     const val AO3_LOGIN = "ao3_login"
+
+    const val EHENTAI_LOGIN = "ehentai_login"
 }

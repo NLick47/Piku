@@ -64,6 +64,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.piku.client.core.ui.common.FeedbackHost
+import com.piku.client.core.ui.common.PikuAsyncImage
+import com.piku.client.core.ui.common.PikuLoadingOverlay
 import com.piku.client.core.ui.common.PikuBottomSheet
 import com.piku.client.core.ui.common.PikuSheetTitle
 import com.piku.client.app.navigation.SHARED_TRANSITION_MS
@@ -357,6 +359,7 @@ fun DetailScreen(
                     topInset = topInset,
                     sourceThumbnailUrl = viewModel.sourceThumbnailUrl,
                     initialImagePage = state.imageProgressPage,
+                    prefetchEnabled = viewerPage < 0,
                     onImageShown = { page, painter -> shownPainters[page] = painter },
                     loadingMore = state.detailLoadingMore,
                     onFirstImageLoaded = viewModel::ensureFullImages,
@@ -734,15 +737,19 @@ internal fun DetailSkeleton(
                 .then(if (imageFirst) Modifier else Modifier.clip(RoundedCornerShape(12.dp)))
                 .background(if (imageUrl != null) PikuColors.surfaceSoft else block),
         ) {
-            if (imageUrl != null) {
-                AsyncImage(
+            if (!imageUrl.isNullOrBlank()) {
+                PikuAsyncImage(
                     model = imageUrl,
                     contentDescription = null,
                     colorFilter = PikuColors.tameWhiteFilter,
                     contentScale = ContentScale.Fit,
+                    loadingColor = PikuColors.accent,
+                    loadingSize = 26.dp,
                     onSuccess = { state -> seedThumbSize(state.painter.intrinsicSize) },
                     modifier = Modifier.fillMaxSize(),
                 )
+            } else {
+                PikuLoadingOverlay(color = PikuColors.accent, size = 26.dp)
             }
         }
     }

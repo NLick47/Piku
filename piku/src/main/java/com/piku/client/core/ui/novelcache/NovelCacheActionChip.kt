@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.ui.common.PikuBottomSheet
 import com.piku.client.core.ui.common.PikuSheetSubtitle
@@ -93,8 +93,8 @@ internal fun NovelCacheActionChip(
             horizontalArrangement = Arrangement.Center,
         ) {
             if (state is NovelCacheUiState.Caching) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(15.dp),
+                PikuLoadingIndicator(
+                    size = 15.dp,
                     color = PikuColors.textSecondary,
                     strokeWidth = 1.5.dp,
                 )

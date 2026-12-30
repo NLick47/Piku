@@ -24,9 +24,10 @@ class ImageRetryInterceptor internal constructor(
         // 只有网络取图才重试：本地文件读失败，再取几次也是同一个结果
         val url = (chain.request.data as? String)?.toHttpUrlOrNull() ?: return chain.proceed()
         val path = "${url.host}${url.encodedPath}"
-        val upstream = ImageUpstream.of(url.host)
+        val upstream = ImageUpstream.of(url)
+        val activePolicy = upstream?.sameUrlRetryLimit?.let(policy::withMaxRetries) ?: policy
         return retryFetch(
-            policy = policy,
+            policy = activePolicy,
             fetch = { chain.proceed() },
             failureOf = { (it as? ErrorResult)?.throwable },
             onRetry = { cause, attempt, delayMs ->

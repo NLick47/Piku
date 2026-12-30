@@ -18,6 +18,8 @@ internal object NetworkTuning {
 
     const val IMAGE_CALL_TIMEOUT_MS = 40_000L
 
+    const val IMAGE_READ_TIMEOUT_MS = 10_000L
+
     const val HD_IMAGE_CALL_TIMEOUT_MS = 180_000L
 
     /** 常规线路（直连/中继）自己的预算：比总超时更紧，避免坏网下白等到最后才切原生 */

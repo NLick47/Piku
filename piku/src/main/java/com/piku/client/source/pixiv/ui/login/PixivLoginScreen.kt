@@ -1,4 +1,5 @@
 package com.piku.client.source.pixiv.ui.login
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.source.poipiku.ui.login.LoginErrorBanner
 import com.piku.client.source.poipiku.ui.login.LoginGlassButton
 import com.piku.client.source.poipiku.ui.login.LoginOverlay
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +57,7 @@ fun PixivLoginScreen(
         val state = uiState
         when {
             state is PixivLoginUiState.Exchanging -> LoginOverlay(dark = dark) {
-                CircularProgressIndicator(color = PikuColors.accent, strokeWidth = 2.dp)
+                PikuLoadingIndicator(color = PikuColors.accent, size = 40.dp, strokeWidth = 2.dp)
                 Spacer(Modifier.height(14.dp))
                 Text(
                     text = stringResource(R.string.pixiv_login_exchanging),

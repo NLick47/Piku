@@ -31,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -60,6 +59,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.translation.AuthMode
 import com.piku.client.core.translation.ImageApiMode
@@ -786,8 +786,8 @@ private fun DraftTestLine(testState: ProviderTestState?, onCancel: () -> Unit) {
     val secondary = PikuColors.textSecondary
     when (testState) {
         ProviderTestState.Testing -> Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(11.dp),
+            PikuLoadingIndicator(
+                size = 11.dp,
                 color = secondary,
                 strokeWidth = 1.4.dp,
             )

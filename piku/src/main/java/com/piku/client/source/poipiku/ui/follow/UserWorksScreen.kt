@@ -43,7 +43,6 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,6 +92,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.model.UserPageInfo
 import com.piku.client.core.model.key
@@ -901,8 +901,8 @@ private fun FollowGlassButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (sending) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(12.dp),
+            PikuLoadingIndicator(
+                size = 12.dp,
                 color = contentColor,
                 strokeWidth = 1.5.dp,
             )

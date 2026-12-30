@@ -121,6 +121,8 @@ class SourceFeedViewModel @Inject constructor(
     /** 当前源的圈层订阅（已订阅列表 + 当前圈层） */
     private var scopeJob: Job? = null
 
+    private var invalidationJob: Job? = null
+
     /** 每个源记住当前流 */
     private val feedBySource = mutableMapOf<WorkSource, String>()
 
@@ -183,6 +185,8 @@ class SourceFeedViewModel @Inject constructor(
     fun retryLoadMore() = currentLoader()?.retryLoadMore()
 
     private fun onSourceChanged(source: WorkSource) {
+        invalidationJob?.cancel()
+        invalidationJob = null
         // poipiku 走 HomeViewModel 的专属壳，这里不为它建加载器
         if (source == WorkSource.POIPIKU) {
             authJob?.cancel()
@@ -193,7 +197,15 @@ class SourceFeedViewModel @Inject constructor(
         _ui.update { it.copy(source = source) }
         observeSourceAuth(source)
         observeScopes(source)
+        observeContentInvalidation(source)
         switchLoader()
+    }
+
+    private fun observeContentInvalidation(source: WorkSource) {
+        val flow = sourceRegistry.byId(source).contentInvalidation ?: return
+        invalidationJob = viewModelScope.launch {
+            flow.collect { invalidateAll() }
+        }
     }
 
     /**

@@ -3,7 +3,6 @@ package com.piku.client.source.poipiku.ui.login
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.ui.theme.LocalDarkTheme
 import com.piku.client.core.ui.theme.PikuColors
@@ -52,7 +52,7 @@ fun PoipikuWebLoginScreen(
         val state = uiState
         when {
             state is PoipikuWebLoginUiState.Adopting -> LoginOverlay(dark = dark) {
-                CircularProgressIndicator(color = PikuColors.accent, strokeWidth = 2.dp)
+                PikuLoadingIndicator(color = PikuColors.accent, size = 40.dp, strokeWidth = 2.dp)
                 Spacer(Modifier.height(14.dp))
                 Text(
                     text = stringResource(R.string.poipiku_web_login_adopting),

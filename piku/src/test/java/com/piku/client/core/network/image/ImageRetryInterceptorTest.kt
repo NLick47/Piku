@@ -17,7 +17,7 @@ class ImageRetryInterceptorTest {
     private val policy = ImageRetryPolicy()
 
     @Test
-    fun transportFailureIsRetriedThreeTimesThenHandedToCoil() = runBlocking {
+    fun transportFailureIsRetriedTwiceThenHandedToCoil() = runBlocking {
         var fetches = 0
         val attempts = mutableListOf<Int>()
         val waits = mutableListOf<Long>()
@@ -36,10 +36,9 @@ class ImageRetryInterceptorTest {
             sleep = {},
         )
 
-        // 首次 + 3 次重试：一张图最多取 4 次，之后把最后一次的失败原样交给 Coil
-        assertEquals(4, fetches)
-        assertEquals(listOf(1, 2, 3), attempts)
-        assertEquals(3, waits.size)
+        assertEquals(3, fetches)
+        assertEquals(listOf(1, 2), attempts)
+        assertEquals(2, waits.size)
         assertTrue(result is SocketTimeoutException)
     }
 

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,10 +35,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastForEach
-import coil3.compose.SubcomposeAsyncImage
 import com.piku.client.core.ui.common.LocalHdImageLoader
+import com.piku.client.core.ui.common.PikuAsyncImage
 import com.piku.client.core.ui.common.rememberAnimatedImage
 import com.piku.client.core.ui.detail.diagImageUrl
+import com.piku.client.core.ui.common.PikuLoadingOverlay
 import com.piku.client.core.ui.theme.PikuColors
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.delay
@@ -154,16 +154,22 @@ internal fun ZoomableImage(
     onIntrinsicAspect: ((Float) -> Unit)? = null,
     onLongPress: () -> Unit,
     onHdError: () -> Unit = {},
+    onImageError: (String) -> Unit = { _ -> },
+    onImageLoaded: (String) -> Unit = { _ -> },
     modifier: Modifier = Modifier,
 ) {
     var zoom by remember { mutableStateOf(ZoomState()) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
+    val fullUrl = image.fullUrl
+    val hasFullLayer = fullUrl != null && fullUrl != image.thumbnailUrl
+    val hasHdLayer = hdUrl != null && hdUrl != fullUrl
+    val thumbnailShowLoading = !hasFullLayer && !hasHdLayer
     // 原图就绪后撤掉打底的缩略图：静态图留着多占一份内存，动图留着是两张各自逐帧解码。
     // 但要等淡入结束（ImageLoader 配了 200ms crossfade）——淡入没完就撤，底下露出背景色，
     // 观感会从"渐变清晰"变成"闪一下变暗再变清楚"。
-    var fullReady by remember(image.fullUrl) { mutableStateOf(false) }
-    var thumbnailVisible by remember(image.fullUrl) { mutableStateOf(true) }
-    LaunchedEffect(image.fullUrl, fullReady) {
+    var fullReady by remember(fullUrl) { mutableStateOf(false) }
+    var thumbnailVisible by remember(fullUrl) { mutableStateOf(true) }
+    LaunchedEffect(fullUrl, fullReady) {
         if (!fullReady) return@LaunchedEffect
         delay(FULL_IMAGE_FADE_MS)
         thumbnailVisible = false
@@ -265,17 +271,25 @@ internal fun ZoomableImage(
                     colorFilter = PikuColors.tameWhiteFilter,
                     modifier = Modifier.fillMaxSize(),
                 )
+            } else if (image.thumbnailUrl.isBlank()) {
+                if (thumbnailShowLoading) {
+                    PikuLoadingOverlay(color = Color.White, size = 24.dp)
+                }
             } else {
-                SubcomposeAsyncImage(
+                PikuAsyncImage(
                     model = rememberAnimatedImage(image.thumbnailUrl),
                     contentDescription = contentDescription,
+                    modifier = Modifier.fillMaxSize(),
                     contentScale = contentScale,
                     colorFilter = PikuColors.tameWhiteFilter,
-                    modifier = Modifier.fillMaxSize(),
+                    showLoading = thumbnailShowLoading,
+                    loadingColor = Color.White,
+                    loadingSize = 24.dp,
                     // 没有独立原图层时缩略图是唯一能测到真实比例的地方，
                     // 不回调的话滚动模式会一直用 1:1.42 占位，长图上下留白看起来像页缝
                     onSuccess = { state ->
-                        if (image.fullUrl == null || image.fullUrl == image.thumbnailUrl) {
+                        if (!hasFullLayer) onImageLoaded(image.thumbnailUrl)
+                        if (!hasFullLayer) {
                             val size = state.painter.intrinsicSize
                             if (size.width.isFinite() && size.height.isFinite() &&
                                 size.width > 0f && size.height > 0f
@@ -284,20 +298,25 @@ internal fun ZoomableImage(
                             }
                         }
                     },
-                    loading = {},
-                    error = {},
+                    onError = {
+                        if (!hasFullLayer) onImageError(image.thumbnailUrl)
+                    },
                 )
             }
         }
-        if (image.fullUrl != null && image.fullUrl != image.thumbnailUrl) {
-            SubcomposeAsyncImage(
-                model = rememberAnimatedImage(image.fullUrl),
+        if (hasFullLayer && fullUrl != null) {
+            PikuAsyncImage(
+                model = rememberAnimatedImage(fullUrl),
                 contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
                 contentScale = contentScale,
                 colorFilter = PikuColors.tameWhiteFilter,
-                modifier = Modifier.fillMaxSize(),
+                showLoading = !hasHdLayer,
+                loadingColor = Color.White,
+                loadingSize = 24.dp,
                 onSuccess = { state ->
                     fullReady = true
+                    onImageLoaded(fullUrl)
                     // 只有原图的比例可信：缩略图可能被裁过，按它定高会在清晰图到货时"长大"一次
                     val intrinsic = state.painter.intrinsicSize
                     if (intrinsic.width.isFinite() && intrinsic.height.isFinite() &&
@@ -310,30 +329,20 @@ internal fun ZoomableImage(
                 onError = {
                     fullReady = false
                     thumbnailVisible = true
+                    onImageError(fullUrl)
                 },
-                loading = {},
-                error = {},
             )
         }
-        if (hdUrl != null && hdUrl != image.fullUrl) {
-            SubcomposeAsyncImage(
+        if (hasHdLayer && hdUrl != null) {
+            PikuAsyncImage(
                 model = rememberAnimatedImage(hdUrl),
-                imageLoader = LocalHdImageLoader.current,
                 contentDescription = contentDescription,
-                contentScale = contentScale,
-                colorFilter = PikuColors.tameWhiteFilter,
                 modifier = Modifier.fillMaxSize(),
+                imageLoader = LocalHdImageLoader.current,
+                loadingColor = Color.White,
+                loadingSize = 22.dp,
                 onLoading = {
                     Log.d("PikuDiag", "mangaHd loading url=${diagImageUrl(hdUrl)}")
-                },
-                loading = {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White,
-                        )
-                    }
                 },
                 onSuccess = {
                     Log.d("PikuDiag", "mangaHd success url=${diagImageUrl(hdUrl)}")

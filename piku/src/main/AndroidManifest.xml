@@ -63,6 +63,19 @@
                 <!-- AO3：作品页（/works/{id} 与 /works/{id}/chapters/{n}），单章深链由解析器归并到同一作品 -->
                 <data android:scheme="https" android:host="archiveofourown.org" android:pathPattern="/works/.*" />
                 <data android:scheme="https" android:host="www.archiveofourown.org" android:pathPattern="/works/.*" />
+                <!-- E-Hentai / ExHentai：画廊页 /g/、图片页 /s/、多页查看器 /mpv/；/s/ 的 token 由仓库反查 -->
+                <data android:scheme="https" android:host="e-hentai.org" android:pathPattern="/g/.*" />
+                <data android:scheme="https" android:host="e-hentai.org" android:pathPattern="/s/.*" />
+                <data android:scheme="https" android:host="e-hentai.org" android:pathPattern="/mpv/.*" />
+                <data android:scheme="https" android:host="www.e-hentai.org" android:pathPattern="/g/.*" />
+                <data android:scheme="https" android:host="www.e-hentai.org" android:pathPattern="/s/.*" />
+                <data android:scheme="https" android:host="www.e-hentai.org" android:pathPattern="/mpv/.*" />
+                <data android:scheme="https" android:host="exhentai.org" android:pathPattern="/g/.*" />
+                <data android:scheme="https" android:host="exhentai.org" android:pathPattern="/s/.*" />
+                <data android:scheme="https" android:host="exhentai.org" android:pathPattern="/mpv/.*" />
+                <data android:scheme="https" android:host="www.exhentai.org" android:pathPattern="/g/.*" />
+                <data android:scheme="https" android:host="www.exhentai.org" android:pathPattern="/s/.*" />
+                <data android:scheme="https" android:host="www.exhentai.org" android:pathPattern="/mpv/.*" />
             </intent-filter>
         </activity>
 

@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.model.RestrictionReason
 import com.piku.client.core.ui.theme.PikuColors
@@ -82,8 +82,8 @@ internal fun LockGateCard(
             ),
         ) {
             if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
+                PikuLoadingIndicator(
+                    size = 16.dp,
                     strokeWidth = 2.dp,
                     color = PikuColors.surfaceSoft,
                 )

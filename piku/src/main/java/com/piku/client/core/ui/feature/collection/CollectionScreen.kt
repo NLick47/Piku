@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.core.ui.theme.GlassHeaderTintDark
 import com.piku.client.core.ui.theme.GlassHeaderTintLight
 import com.piku.client.core.ui.theme.LocalDarkTheme
@@ -70,7 +71,6 @@ import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -1019,6 +1019,7 @@ private fun sourceName(source: WorkSource): String = stringResource(
         WorkSource.PIXIV -> R.string.home_source_pixiv
         WorkSource.POIPIKU -> R.string.home_source_poipiku
         WorkSource.AO3 -> R.string.home_source_ao3
+        WorkSource.EHENTAI -> R.string.home_source_ehentai
     },
 )
 
@@ -1052,10 +1053,10 @@ private fun AccountSyncBar(
             .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircularProgressIndicator(
+        PikuLoadingIndicator(
             strokeWidth = 2.dp,
             color = PikuColors.accent,
-            modifier = Modifier.size(16.dp),
+            size = 16.dp,
         )
         Spacer(Modifier.width(10.dp))
         Text(
@@ -1740,8 +1741,8 @@ private fun BarAction(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(19.dp),
+            PikuLoadingIndicator(
+                size = 19.dp,
                 color = PikuColors.textPrimary,
                 strokeWidth = 2.dp,
             )

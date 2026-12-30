@@ -11,6 +11,9 @@ internal class ImageRetryPolicy(
     private val backoffMs: (Int) -> Long = { attempt -> backoff(attempt) },
 ) {
 
+    fun withMaxRetries(limit: Int): ImageRetryPolicy =
+        if (limit == maxRetries) this else ImageRetryPolicy(maxRetries = limit, backoffMs = backoffMs)
+
     /** 值得再取一次时返回等待毫秒；null 表示就此放弃 */
     fun nextRetryMs(cause: Throwable?, retries: Int): Long? = when {
         retries >= maxRetries -> null
@@ -26,9 +29,9 @@ internal class ImageRetryPolicy(
     }
 
     private companion object {
-        /** 重试 3 次：加上首次请求，一张图最多取 4 次 */
-        const val MAX_RETRIES = 3
-        val BACKOFF_MS = longArrayOf(500L, 1_500L, 3_000L)
+        /** 重试 2 次：加上首次请求，一张图同一 URL 最多取 3 次 */
+        const val MAX_RETRIES = 2
+        val BACKOFF_MS = longArrayOf(500L, 1_500L)
         const val JITTER_MS = 120L
 
         /** 退避逐次拉长，加抖动避免整屏图片同时重来 */

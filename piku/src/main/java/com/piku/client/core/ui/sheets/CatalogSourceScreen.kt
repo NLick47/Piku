@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.storage.prefs.CatalogSource
 import com.piku.client.core.storage.prefs.SettingsRepository
@@ -206,8 +206,8 @@ fun CatalogSourceScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(start = 2.dp, top = 10.dp),
                 ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(12.dp),
+                    PikuLoadingIndicator(
+                        size = 12.dp,
                         color = secondary,
                         strokeWidth = 1.5.dp,
                     )

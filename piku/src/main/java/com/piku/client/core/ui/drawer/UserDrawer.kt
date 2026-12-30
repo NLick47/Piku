@@ -275,6 +275,7 @@ private fun DrawerPanel(
     // 源专属条目：当前源的插件在组合期声明，外壳只按槽位摆放、用同一套行组件渲染
     val contributions = sourceDrawer?.contributions(drawerScope).orEmpty()
     val accountEntries = contributions.entriesIn(DrawerSlot.Account)
+    val sourceEntries = contributions.entriesIn(DrawerSlot.Source)
     val libraryEntries = contributions.entriesIn(DrawerSlot.Library)
     val settingsEntries = contributions.entriesIn(DrawerSlot.Settings)
     val settingsExpandedEntries = contributions.entriesIn(DrawerSlot.SettingsExpanded)
@@ -417,6 +418,16 @@ private fun DrawerPanel(
                 dark = dark,
                 accent = iconAccent,
             )
+            sourceEntries.forEach { entry ->
+                DrawerMenuRow(
+                    icon = entry.icon,
+                    label = entry.label,
+                    onClick = entry.onClick,
+                    dark = dark,
+                    accent = iconAccent,
+                    trailing = entry.trailing,
+                )
+            }
             // 本源接管了成人行的（如 pixiv：R-18 由账号侧服务端管控，开关无效）不再渲染
             if (sourceDrawer?.ownsAdultRow != true) {
                 ToggleRow(

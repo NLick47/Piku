@@ -257,6 +257,7 @@ object NetworkModule {
     ): OkHttpClient =
         client.newBuilder()
             .callTimeout(NetworkTuning.IMAGE_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .readTimeout(NetworkTuning.IMAGE_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .dispatcher(Dispatcher().apply { maxRequestsPerHost = IMAGE_MAX_REQUESTS_PER_HOST })
             // 加在最后：它离网络最近，看到的是中转改写之后的域名
             .addInterceptor(ImageNetworkInterceptor(imageDiagnostics, runtime))

@@ -1,4 +1,5 @@
 package com.piku.client.core.ui.detail
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.core.reader.ImageActionSheet
 
 import androidx.compose.foundation.background
@@ -27,7 +28,6 @@ import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -295,8 +295,8 @@ private fun PixivMirrorRow(
             modifier = Modifier.weight(1f),
         )
         if (pending) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(13.dp),
+            PikuLoadingIndicator(
+                size = 13.dp,
                 color = PikuColors.controlAccent,
                 strokeWidth = 1.5.dp,
             )

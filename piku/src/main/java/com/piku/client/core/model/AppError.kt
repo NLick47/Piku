@@ -24,4 +24,12 @@ sealed class AppError : Exception() {
      * 或 app-api 会话失效。同样是终态（重试无意义），UI 的出路是引导登录。
      */
     data object LoginRequired : AppError()
+
+    data object QuotaExceeded : AppError()
+
+    data object IpBanned : AppError()
+
+    data object ChallengeRequired : AppError()
+
+    data object Unavailable : AppError()
 }

@@ -7,6 +7,7 @@ import com.piku.client.core.model.NovelChapter
 import com.piku.client.core.model.Work
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.model.WorkStats
+import kotlinx.coroutines.flow.Flow
 
 interface ContentSource {
 
@@ -75,6 +76,10 @@ interface ContentSource {
     /** 声明 [SourceAuthorOpen.NativeDetail] / [SourceAuthorOpen.NativeProfile] 时，外壳按它挑作者页组件 */
     val authorPageStyle: AuthorPageStyle get() = AuthorPageStyle.Works
 
+    val lazyPages: SourceLazyPages? get() = null
+
+    val contentInvalidation: Flow<Unit>? get() = null
+
     /** 应用内看图的作品页列表；只有声明 [SourceWorkOpen.InAppViewer] 的源会被调到 */
     suspend fun workPages(work: Work): Result<List<SourceWorkPage>>
 
@@ -137,6 +142,13 @@ data class SourceWorkPage(
     val width: Int = 0,
     val height: Int = 0,
 )
+
+interface SourceLazyPages {
+
+    suspend fun pageTable(work: Work): Result<List<SourceWorkPage>>
+
+    suspend fun resolvePage(work: Work, index: Int, force: Boolean = false): Result<SourceWorkPage>
+}
 
 sealed interface SourceWorkOpen {
     /**

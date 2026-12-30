@@ -16,6 +16,7 @@ sealed interface SourceLink {
         val workId: Long,
         val kind: WorkKind = WorkKind.ILLUST,
         val authorId: Long = 0,
+        val sourceKey: String = "",
     ) : SourceLink
 
     data class User(val source: WorkSource, val userId: Long) : SourceLink

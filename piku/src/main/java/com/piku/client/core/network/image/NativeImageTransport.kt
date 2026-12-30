@@ -58,7 +58,7 @@ class NativeImageTransport(
     fun fetch(request: Request, budgetMs: Int): NativeOutcome {
         if (budgetMs <= 0) return NativeOutcome.Skipped
         val url = request.url
-        val upstream = ImageUpstream.of(url.host) ?: return NativeOutcome.Skipped
+        val upstream = ImageUpstream.of(url) ?: return NativeOutcome.Skipped
         if (!upstream.nativeCapable || request.method != "GET") return NativeOutcome.Skipped
         val addresses = DoHDns.STATIC_ADDRESSES[upstream.host] ?: return NativeOutcome.Skipped
         if (!inFlight.tryAcquire()) return NativeOutcome.Skipped
@@ -71,7 +71,7 @@ class NativeImageTransport(
 
     fun fetchViaRelay(original: Request, budgetMs: Int): NativeOutcome {
         if (budgetMs <= 0) return NativeOutcome.Skipped
-        val upstream = ImageUpstream.of(original.url.host) ?: return NativeOutcome.Skipped
+        val upstream = ImageUpstream.of(original.url) ?: return NativeOutcome.Skipped
         if (!upstream.nativeCapable || original.method != "GET") return NativeOutcome.Skipped
         val addresses = DoHDns.STATIC_ADDRESSES[DoHDns.RELAY_HOST] ?: return NativeOutcome.Skipped
         if (addresses.isEmpty()) return NativeOutcome.Skipped

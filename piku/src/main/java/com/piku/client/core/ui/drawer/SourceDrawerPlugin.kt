@@ -43,6 +43,9 @@ enum class DrawerSlot {
     /** 账号动作区：账号管理行之下、资料库分隔线之上（poipiku 的投稿/编辑资料） */
     Account,
 
+    /** 内容源行下方：跟当前源绑定的核心切换项（如站点） */
+    Source,
+
     /** 资料库区末尾（poipiku 的关注/屏蔽列表） */
     Library,
 

@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -41,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -94,7 +92,7 @@ fun AvatarViewerDialog(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            AsyncImage(
+            PikuAsyncImage(
                 model = ImageRequest.Builder(context)
                     .data(avatarUrl)
                     .crossfade(true)
@@ -104,6 +102,8 @@ fun AvatarViewerDialog(
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit,
+                loadingColor = Color.White,
+                loadingSize = 24.dp,
             )
             IconButton(
                 onClick = {
@@ -122,8 +122,8 @@ fun AvatarViewerDialog(
                     .padding(12.dp),
             ) {
                 if (saving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
+                    PikuLoadingIndicator(
+                        size = 24.dp,
                         strokeWidth = 2.5.dp,
                         color = Color.White,
                     )

@@ -16,12 +16,16 @@ class ImageRetryPolicyTest {
 
     @Test
     fun waitsGrowWithEachAttemptAndStopAtTheCap() {
-        // 默认退避 500 / 1500 / 3000，各带一点抖动
         assertTrue(policy.nextRetryMs(IOException("reset"), retries = 0) in 500L..620L)
         assertTrue(policy.nextRetryMs(IOException("reset"), retries = 1) in 1_500L..1_620L)
-        assertTrue(policy.nextRetryMs(IOException("reset"), retries = 2) in 3_000L..3_120L)
-        // 三次之后不再重试
-        assertEquals(null, policy.nextRetryMs(IOException("reset"), retries = 3))
+        assertEquals(null, policy.nextRetryMs(IOException("reset"), retries = 2))
+    }
+
+    @Test
+    fun retryCapCanDisableSameUrlRetries() {
+        val noRetry = policy.withMaxRetries(0)
+        assertEquals(null, noRetry.nextRetryMs(SocketTimeoutException("timeout"), retries = 0))
+        assertTrue(policy.nextRetryMs(SocketTimeoutException("timeout"), retries = 0) != null)
     }
 
     @Test

@@ -10,4 +10,5 @@ fun WorkSource.labelRes(): Int = when (this) {
     WorkSource.POIPIKU -> R.string.home_source_poipiku
     WorkSource.PIXIV -> R.string.home_source_pixiv
     WorkSource.AO3 -> R.string.home_source_ao3
+    WorkSource.EHENTAI -> R.string.home_source_ehentai
 }

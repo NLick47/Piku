@@ -15,6 +15,9 @@
         <domain includeSubdomains="true">pixiv.net</domain>
         <domain includeSubdomains="true">pximg.net</domain>
         <domain includeSubdomains="true">poipiku.com</domain>
+        <domain includeSubdomains="true">e-hentai.org</domain>
+        <domain includeSubdomains="true">exhentai.org</domain>
+        <domain includeSubdomains="true">cloudflare.com</domain>
         <trust-anchors>
             <certificates src="system" />
             <certificates src="user" />

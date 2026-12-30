@@ -103,7 +103,8 @@ class ImageRouteProbe(
         } else {
             url.newBuilder()
                 .host(relayHost)
-                .encodedPath(upstream.relayPath(url.encodedPath))
+                .port(443)
+                .encodedPath(upstream.relayPath(url))
                 .build()
         }
     }

@@ -207,6 +207,7 @@ internal object FavoriteSyncMerge {
                     // 两端都收藏过时取更晚的时间
                     addedAt = maxOf(localWork.addedAt, remoteWork?.addedAt ?: 0L),
                     contentBackedUp = localWork.contentBackedUp || (remoteWork?.contentBackedUp ?: false),
+                    sourceKey = localWork.sourceKey.ifBlank { remoteWork?.sourceKey.orEmpty() },
                 )
             }
         }

@@ -4,12 +4,16 @@ import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.size.Size as CoilSize
+import kotlinx.coroutines.awaitCancellation
 import com.piku.client.core.data.ThumbnailResolver
 import com.piku.client.core.ui.common.isAnimatedImage
 
@@ -109,30 +113,57 @@ internal fun rememberPagerWindowPrefetch(
     currentPage: Int,
     /** 页内容的像素尺寸；null = 没有可靠尺寸，整窗只写磁盘 */
     pageSizePx: CoilSize?,
+    onError: ((Int, String) -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     val context = LocalContext.current
-    val window = remember(urls, currentPage) { pagerPrefetchWindow(urls, currentPage) }
-    LaunchedEffect(context, window, pageSizePx) {
-        if (window.isEmpty()) return@LaunchedEffect
-        val loader = SingletonImageLoader.get(context)
-        window.forEach { target ->
-            val memorySize = pageSizePx?.takeIf { target.memory }
-            loader.enqueue(
-                ImageRequest.Builder(context)
-                    .data(urls[target.page])
-                    .size(memorySize ?: CoilSize(PREFETCH_SIDE_PX, PREFETCH_SIDE_PX))
-                    .memoryCachePolicy(
-                        if (memorySize != null) CachePolicy.ENABLED else CachePolicy.DISABLED,
-                    )
-                    .build(),
+    val targets = remember(urls, currentPage, enabled) {
+        if (!enabled) return@remember emptyList()
+        pagerPrefetchWindow(urls, currentPage).mapNotNull { target ->
+            val url = urls.getOrNull(target.page)?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            target to url
+        }
+    }
+    val currentOnError by rememberUpdatedState(onError)
+    if (enabled) {
+        LaunchedEffect(currentPage, targets, pageSizePx) {
+            Log.d(
+                "PikuDiag",
+                "pixivImage prefetch cur=$currentPage " +
+                    "mem=${targets.filter { it.first.memory }.map { it.first.page }} " +
+                    "disk=${targets.filterNot { it.first.memory }.map { it.first.page }} size=$pageSizePx",
             )
         }
-        Log.d(
-            "PikuDiag",
-            "pixivImage prefetch cur=$currentPage " +
-                "mem=${window.filter { it.memory }.map { it.page }} " +
-                "disk=${window.filterNot { it.memory }.map { it.page }} size=$pageSizePx",
-        )
+        targets.forEach { (target, url) ->
+            key(target.page, url) {
+                LaunchedEffect(context, target.memory, pageSizePx) {
+                    val loader = SingletonImageLoader.get(context)
+                    var cancelled = false
+                    val memorySize = pageSizePx?.takeIf { target.memory }
+                    val pending = loader.enqueue(
+                        ImageRequest.Builder(context)
+                            .data(url)
+                            .size(memorySize ?: CoilSize(PREFETCH_SIDE_PX, PREFETCH_SIDE_PX))
+                            .memoryCachePolicy(
+                                if (memorySize != null) CachePolicy.ENABLED else CachePolicy.DISABLED,
+                            )
+                            .listener(
+                                onError = { _, _ ->
+                                    if (!cancelled) currentOnError?.invoke(target.page, url)
+                                },
+                            )
+                            .build(),
+                    )
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        cancelled = true
+                        pending.dispose()
+                    }
+                }
+            }
+        }
     }
 }
 

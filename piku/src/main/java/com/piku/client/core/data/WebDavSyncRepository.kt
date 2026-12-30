@@ -431,6 +431,7 @@ class WebDavSyncRepository @Inject constructor(
                         r18 = work.r18,
                         addedAt = work.addedAt,
                         contentBackedUp = work.contentBackedUp,
+                        sourceKey = work.sourceKey,
                     ),
                 )
             }

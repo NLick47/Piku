@@ -51,6 +51,8 @@ import com.piku.client.source.poipiku.ui.myposts.MyPostsScreen
 import com.piku.client.source.pixiv.ui.login.PixivLoginScreen
 import com.piku.client.source.ao3.ui.author.Ao3AuthorScreen
 import com.piku.client.source.ao3.ui.login.Ao3LoginScreen
+import com.piku.client.source.ehentai.ui.login.EhCookieLoginScreen
+import com.piku.client.source.ehentai.ui.login.EhWebLoginScreen
 import com.piku.client.core.ui.novelcache.NovelCacheReaderScreen
 import com.piku.client.core.ui.novelcache.NovelCacheScreen
 import com.piku.client.source.poipiku.ui.publish.PublishScreen
@@ -73,13 +75,15 @@ object Routes {
     const val REGISTER = "register"
     const val PIXIV_LOGIN = SourceAuthRoutes.PIXIV_LOGIN
     const val AO3_LOGIN = SourceAuthRoutes.AO3_LOGIN
+    const val EHENTAI_LOGIN = SourceAuthRoutes.EHENTAI_LOGIN
+    const val EHENTAI_COOKIE_LOGIN = "ehentai_cookie_login"
     const val NOVEL_CACHE = "novel_cache"
     const val NOVEL_CACHE_READER = "novel_cache_read/{source}/{workId}"
     const val HOME = "home"
     const val COLLECTION = "collection"
     const val DETAIL = "detail/{authorId}/{workId}?thumb={thumb}"
     const val SOURCE_DETAIL =
-        "source_detail/{source}/{kind}/{authorId}/{workId}?thumb={thumb}&title={title}&authorName={authorName}&avatar={avatar}&r18={r18}&count={count}&len={len}"
+        "source_detail/{source}/{kind}/{authorId}/{workId}?thumb={thumb}&title={title}&authorName={authorName}&avatar={avatar}&r18={r18}&count={count}&len={len}&manga={manga}&key={key}"
     const val HISTORY = "history"
     const val FOLLOW_USERS = "follow_users/{source}"
     const val BLOCK_USERS = "block_users"
@@ -158,7 +162,8 @@ object Routes {
             // 张数要带：详情页据此写历史/收藏，缺了这两处角标就永远是 0
             "&count=${work.imageCount}" +
             "&len=${work.textLength}" +
-            "&manga=${work.isManga}"
+            "&manga=${work.isManga}" +
+            "&key=${Uri.encode(work.sourceKey)}"
 }
 
 /**
@@ -362,6 +367,21 @@ fun AppNavHost(
             Ao3LoginScreen(
                 onBack = safePopBack,
                 onSuccess = safePopBack,
+            )
+        }
+        composable(Routes.EHENTAI_LOGIN) {
+            EhWebLoginScreen(
+                onBack = safePopBack,
+                onSuccess = safePopBack,
+                onCookieLoginClick = { navController.navigate(Routes.EHENTAI_COOKIE_LOGIN) },
+            )
+        }
+        composable(Routes.EHENTAI_COOKIE_LOGIN) {
+            EhCookieLoginScreen(
+                onBack = safePopBack,
+                onSuccess = {
+                    if (!navController.popBackStack(Routes.EHENTAI_LOGIN, inclusive = true)) safePopBack()
+                },
             )
         }
         composable(Routes.NOVEL_CACHE) {
@@ -762,6 +782,7 @@ fun AppNavHost(
                 navArgument("count") { type = NavType.IntType; defaultValue = 0 },
                 navArgument("len") { type = NavType.IntType; defaultValue = 0 },
                 navArgument("manga") { type = NavType.BoolType; defaultValue = false },
+                navArgument("key") { type = NavType.StringType; defaultValue = "" },
             ),
         ) { entry ->
             // 路由参数重建 Work：详情 VM 拿它同步造打底 detail 秒进首帧，
@@ -785,6 +806,7 @@ fun AppNavHost(
                         ?: WorkSource.PIXIV,
                     kind = WorkKind.entries.firstOrNull { it.name == a.getString("kind") }
                         ?: WorkKind.ILLUST,
+                    sourceKey = a.getString("key").orEmpty(),
                 )
             }
             ProvideNavSharedScope(sharedScope, this) {
@@ -827,4 +849,5 @@ private fun SourceLink.Work.toStubWork() = Work(
     r18 = false,
     source = source,
     kind = kind,
+    sourceKey = sourceKey,
 )

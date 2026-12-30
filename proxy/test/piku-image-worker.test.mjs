@@ -205,6 +205,71 @@ test("doh route passes through and is never cached", async () => {
   assert.equal(h.store.size, 0, "DoH 响应不进共享缓存");
 });
 
+test("ehimg route rebuilds dynamic H@H host/port and does not forward cookies", async () => {
+  const target = "https://abc.hath.network:9527/h/x/file.webp";
+  const h = setup({
+    [target]: () => new Response("webp-bytes", { status: 200 }),
+  });
+
+  const { res, body } = await h.get(
+    "/ehimg/abc.hath.network/9527/h/x/file.webp",
+    { Cookie: "ipb_member_id=secret", Referer: "https://example.com/" },
+  );
+  assert.equal(res.status, 200);
+  assert.equal(body, "webp-bytes");
+  assert.equal(h.calls[0].url, target);
+  assert.equal(h.calls[0].headers.Referer, "https://e-hentai.org/");
+  assert.equal(h.calls[0].headers.Cookie, undefined);
+  assert.equal(res.headers.get("Cache-Control"), "public, max-age=604800, immutable");
+  await h.settle();
+  assert.deepEqual([...h.store.keys()], [target]);
+
+  await h.get("/ehimg/abc.hath.network/9527/h/x/file.webp");
+  assert.equal(h.calls.length, 1, "第二次应命中边缘缓存");
+});
+
+test("ehimg route serves ehgt.org thumbnails on 443", async () => {
+  const target = "https://ehgt.org:443/w/02/915/x.webp";
+  const h = setup({
+    [target]: () => new Response("thumb", { status: 200 }),
+  });
+
+  const { res, body } = await h.get("/ehimg/ehgt.org/443/w/02/915/x.webp");
+  assert.equal(res.status, 200);
+  assert.equal(body, "thumb");
+  assert.equal(h.calls[0].url, target);
+});
+
+test("ehimg route relays s.exhentai.org thumbnails with exhentai referer", async () => {
+  const target = "https://s.exhentai.org:443/w/02/915/x.webp";
+  const h = setup({
+    [target]: () => new Response("ex-thumb", { status: 200 }),
+  });
+
+  const { res, body } = await h.get("/ehimg/s.exhentai.org/443/w/02/915/x.webp");
+  assert.equal(res.status, 200);
+  assert.equal(body, "ex-thumb");
+  assert.equal(h.calls[0].url, target);
+  assert.equal(h.calls[0].headers.Referer, "https://exhentai.org/");
+});
+
+test("ehimg route rejects foreign hosts and bad ports", async () => {
+  const h = setup({});
+
+  for (const path of [
+    "/ehimg/evil.example/443/x.webp",
+    "/ehimg/ehgt.org.evil.example/443/x.webp",
+    "/ehimg/evil.exhentai.org/443/w/x.webp",
+    "/ehimg/ehgt.org/99999/x.webp",
+    "/ehimg/ehgt.org/abc/x.webp",
+    "/ehimg/ehgt.org",
+  ]) {
+    const { res } = await h.get(path);
+    assert.equal(res.status, 400, path);
+  }
+  assert.equal(h.calls.length, 0);
+});
+
 test("health route and catalog method guard keep working", async () => {
   const h = setup({});
 

@@ -87,6 +87,26 @@ class DoHDns internal constructor(
     private val ao3Sources: List<AddressSource> by lazy {
         listOf(staticSource, systemSource, pikuDohSource)
     }
+
+    private val ehentaiCfSource: AddressSource by lazy {
+        CachingAddressSource(
+            ttlMs = DOH_CACHE_TTL_MS,
+            clock = clock,
+            isUsable = ::isUsable,
+            name = EHENTAI_CF_SOURCE_NAME,
+        ) { _ ->
+            alidnsSource.resolve(EHENTAI_CF_CNAME)
+        }
+    }
+    private val ehentaiSources: List<AddressSource> by lazy {
+        listOf(staticSource, ehentaiCfSource)
+    }
+    private val exhentaiSources: List<AddressSource> by lazy {
+        listOf(staticSource)
+    }
+    private val ehgtSources: List<AddressSource> by lazy {
+        listOf(staticSource, systemSource, alidnsSource)
+    }
     private val otherSources: List<AddressSource> by lazy {
         listOf(systemSource, alidnsSource)
     }
@@ -98,6 +118,9 @@ class DoHDns internal constructor(
         isPixivDomain(hostname) -> pixivSources
         hostname == POIPIKU_MAIN_HOST -> poipikuSources
         hostname == AO3_MAIN_HOST -> ao3Sources
+        isExhentaiDomain(hostname) -> exhentaiSources
+        isEhentaiDomain(hostname) -> ehentaiSources
+        isEhgtDomain(hostname) -> ehgtSources
         hostname == RELAY_HOST -> poipikuSources
         else -> otherSources
     }
@@ -546,6 +569,9 @@ class DoHDns internal constructor(
             "pximg.net",
             "pic-relay.cyou",
             "archiveofourown.org",
+            "e-hentai.org",
+            "exhentai.org",
+            "ehgt.org",
         )
 
         /** 诊断报告里逐条展示的域名，须落在 [BUSINESS_DOMAINS] 之内 */
@@ -556,6 +582,11 @@ class DoHDns internal constructor(
             "i.pximg.net",
             "pic-relay.cyou",
             "archiveofourown.org",
+            "e-hentai.org",
+            "api.e-hentai.org",
+            "exhentai.org",
+            "s.exhentai.org",
+            "ehgt.org",
         )
 
         val PIXIV_DOMAINS = listOf("pixiv.net", "pximg.net")
@@ -591,6 +622,27 @@ class DoHDns internal constructor(
             "app-api.pixiv.net" to listOf("172.64.145.17", "104.18.42.239"),
             "i.pximg.net" to listOf("210.140.139.129", "210.140.139.133", "210.140.139.134"),
             "archiveofourown.org" to listOf("104.20.8.2", "104.20.9.2"),
+            "e-hentai.org" to listOf("172.66.140.62", "172.66.132.196"),
+            "www.e-hentai.org" to listOf("172.66.140.62", "172.66.132.196"),
+            "api.e-hentai.org" to listOf("172.66.140.62", "172.66.132.196"),
+            "forums.e-hentai.org" to listOf("172.66.140.62", "172.66.132.196"),
+            "exhentai.org" to listOf(
+                "178.175.132.22",
+                "178.175.128.251",
+                "178.175.128.252",
+                "178.175.129.251",
+                "178.175.132.19",
+            ),
+            "www.exhentai.org" to listOf(
+                "178.175.132.22",
+                "178.175.128.251",
+                "178.175.128.252",
+                "178.175.129.251",
+                "178.175.132.19",
+            ),
+            "s.exhentai.org" to listOf("178.175.132.22"),
+            "ehgt.org" to listOf("185.132.132.76", "185.132.132.79", "62.112.8.152"),
+            "www.ehgt.org" to listOf("185.132.132.76", "185.132.132.79", "62.112.8.152"),
             "pic-relay.cyou" to listOf(
                 "172.67.193.18",
                 "104.21.73.233",
@@ -610,8 +662,21 @@ class DoHDns internal constructor(
 
         const val STATIC_SOURCE_NAME = "内置固定 IP"
 
+        const val EHENTAI_CF_CNAME = "e-hentai.org.cdn.cloudflare.net"
+
+        const val EHENTAI_CF_SOURCE_NAME = "E-Hentai CF 边缘"
+
         fun isPixivDomain(hostname: String): Boolean =
             PIXIV_DOMAINS.any { hostname == it || hostname.endsWith(".$it") }
+
+        fun isEhentaiDomain(hostname: String): Boolean =
+            hostname == "e-hentai.org" || hostname.endsWith(".e-hentai.org")
+
+        fun isExhentaiDomain(hostname: String): Boolean =
+            hostname == "exhentai.org" || hostname.endsWith(".exhentai.org")
+
+        fun isEhgtDomain(hostname: String): Boolean =
+            hostname == "ehgt.org" || hostname.endsWith(".ehgt.org")
 
         const val TAG = "PikuDiag"
         const val DOH_TIMEOUT_MS = 5_000L

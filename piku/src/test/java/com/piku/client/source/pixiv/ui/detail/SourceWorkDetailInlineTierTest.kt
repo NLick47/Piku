@@ -71,6 +71,15 @@ class SourceWorkDetailInlineTierTest {
         )
     }
 
+    @Test
+    fun inlineKeepsBlankPlaceholdersForLazySources() {
+        val placeholder = SourceWorkPage(url = "", fullUrl = "", originalUrl = "")
+        assertEquals(
+            listOf("", small, ""),
+            inlineImageUrls(listOf(placeholder, page(), placeholder), upgradeToFull = false),
+        )
+    }
+
     /** 两个档位都缺时不退到原图：原图是保存的事，不该顺手拖进图区 */
     @Test
     fun inlineNeverFallsBackToTheOriginalTier() {

@@ -32,6 +32,7 @@ import com.piku.client.core.reader.ImageShareRequest
 import com.piku.client.core.reader.ViewerImage
 import com.piku.client.core.source.ContentSource
 import com.piku.client.core.source.SourceAuthRegistry
+import com.piku.client.core.source.SourceLazyPages
 import com.piku.client.core.source.SourceRegistry
 import com.piku.client.core.source.SourceWorkPage
 import com.piku.client.core.storage.prefs.MangaReaderSettings
@@ -50,6 +51,7 @@ import com.piku.client.core.translation.ModelCatalogRepository
 import com.piku.client.core.translation.NovelTranslationController
 import com.piku.client.core.translation.TagsTranslationController
 import com.piku.client.core.translation.TranslationRepository
+import com.piku.client.core.ui.common.toFeedErrorRes
 import com.piku.client.core.ui.detail.diagImageUrl
 import com.piku.client.core.usecase.AddCustomTagUseCase
 import com.piku.client.core.usecase.ObserveCustomTagsUseCase
@@ -112,6 +114,7 @@ class SourceWorkDetailViewModel @Inject constructor(
         val failed: Boolean = false,
         /** 失败原因是登录墙（登录限定作品 / 会话失效）：失败态改出「去登录」而不是重试 */
         val loginRequired: Boolean = false,
+        val errorRes: Int? = null,
         val detail: WorkDetail? = null,
         val translating: Boolean = false,
         val showTranslationAll: Boolean = false,
@@ -227,6 +230,12 @@ class SourceWorkDetailViewModel @Inject constructor(
     private val workId: Long get() = currentWork?.id ?: 0L
     /** 收藏/关注操作的对象；VM 按作品驻留，只在页表回来补张数时替换一次 */
     private var currentWork: Work? = null
+    private var currentLazyPages: SourceLazyPages? = null
+    private val lazyPageLock = Mutex()
+    private val lazyPageRequests = mutableMapOf<Int, kotlinx.coroutines.Deferred<Result<SourceWorkPage>>>()
+    private val lazyResolvedPages = mutableSetOf<Int>()
+    private val lazyImageRecovery = LazyPageImageRecovery()
+    private var lazyGeneration = 0
 
     /** 个人标签记在作品自己所属的源名下：AO3 的标签不写进 pixiv 那份，[load] 时落定 */
     private var tagSource = WorkSource.PIXIV
@@ -421,6 +430,12 @@ class SourceWorkDetailViewModel @Inject constructor(
         val cloudBookmarkedCarried = if (sameWork) _ui.value.cloudBookmarked else false
         loadedWorkKey = work.key.toString()
         currentWork = work
+        lazyGeneration++
+        currentLazyPages = null
+        lazyPageRequests.values.forEach { it.cancel() }
+        lazyPageRequests.clear()
+        lazyResolvedPages.clear()
+        lazyImageRecovery.clear()
         observeCustomTagsOf(work.source)
         translatedImages.clear()
         imageTranslateJob?.cancel()
@@ -435,6 +450,7 @@ class SourceWorkDetailViewModel @Inject constructor(
                 loading = true,
                 failed = false,
                 loginRequired = false,
+                errorRes = null,
                 translating = false,
                 showTranslationAll = false,
                 tagsOverride = null,
@@ -520,11 +536,13 @@ class SourceWorkDetailViewModel @Inject constructor(
     }
 
     private suspend fun loadIllust(work: Work, source: ContentSource) {
+        val lazy = source.lazyPages
+        currentLazyPages = lazy
         coroutineScope {
             // 相关作品与详情同时起跑：它自己按页续，先到的页先补在底部
             val relatedJob = launch { loadRelated(work, source) }
             // 取页与取文本并行：总耗时从两次相加变成取最慢的一个
-            val pagesDeferred = async { source.workPages(work) }
+            val pagesDeferred = async { lazy?.pageTable(work) ?: source.workPages(work) }
             val textDeferred = async { source.workDetailText(work) }
             val pages = pagesDeferred.await()
             val text = textDeferred.await().getOrNull()
@@ -550,10 +568,17 @@ class SourceWorkDetailViewModel @Inject constructor(
                             "first=${diagImageUrl(inline.firstOrNull())} " +
                             "full=${diagImageUrl(list.firstOrNull()?.fullUrl)}",
                     )
+                    val loadedWork = work.copy(
+                        title = work.title.ifBlank { text?.title.orEmpty() },
+                        authorName = work.authorName.ifBlank { text?.authorName.orEmpty() },
+                        authorUser = work.authorUser.ifBlank { text?.authorUser.orEmpty() },
+                        imageCount = maxOf(work.imageCount, list.size),
+                    )
                     val detail = WorkDetail(
-                        title = work.title,
+                        title = loadedWork.title,
                         description = text?.description.orEmpty(),
-                        authorName = work.authorName,
+                        authorName = loadedWork.authorName,
+                        authorUser = loadedWork.authorUser,
                         authorAvatarUrl = work.authorAvatarUrl.orEmpty(),
                         categoryCd = -1,
                         categoryName = "",
@@ -568,18 +593,19 @@ class SourceWorkDetailViewModel @Inject constructor(
                     // 与 poipiku 详情一致：打开即记历史（upsert 去重）。
                     // 路由里的张数可能缺失（旧记录、深链）：页表回来按实际页数补齐，
                     // 收藏行也一起回填——收藏只在加收藏那一刻写，不补就永远停在 0
-                    val loadedWork = if (list.size > work.imageCount) {
-                        work.copy(imageCount = list.size)
-                    } else {
-                        work
-                    }
-                    if (loadedWork !== work) {
+                    if (loadedWork != work) {
                         currentWork = loadedWork
-                        favoriteRepository.refreshImageCount(loadedWork)
+                        if (loadedWork.imageCount > work.imageCount) {
+                            favoriteRepository.refreshImageCount(loadedWork)
+                        }
                     }
                     recordHistoryUseCase(loadedWork)
                     // 与 poipiku 详情一致：开页面就试一次自动翻译（失败静默）
                     detailTranslation.request(DetailRequest(AUTO))
+                    if (lazy != null) {
+                        val start = (_ui.value.imageProgressPage - 1).coerceIn(0, list.lastIndex)
+                        requestLazyPage(start)
+                    }
                 },
                 onFailure = { error ->
                     // 详情没出来这一页就是失败态：相关作品跟着撤，别在错误页上补网格
@@ -591,6 +617,7 @@ class SourceWorkDetailViewModel @Inject constructor(
                             failed = true,
                             detail = null,
                             loginRequired = error is AppError.LoginRequired,
+                            errorRes = (error as? AppError)?.toFeedErrorRes(),
                         )
                     }
                 },
@@ -897,15 +924,18 @@ class SourceWorkDetailViewModel @Inject constructor(
     fun webUrlFor(work: Work): String =
         sourceRegistry.byIdOrNull(work.source)?.webUrl(work).orEmpty()
 
-    /** 保存单页：有原图存原图，与 poipiku 一致 */
     fun saveImage(page: Int) {
-        val pages = _ui.value.pages
-        val item = pages.getOrNull(page) ?: return
+        val initial = _ui.value.pages.getOrNull(page) ?: return
         if (_ui.value.savingImage) return
         viewModelScope.launch {
             _ui.update { it.copy(savingImage = true) }
+            val item = ensureLazyPageResolved(page) ?: initial
             val url = item.originalUrl.ifBlank { item.fullUrl }.ifBlank { item.url }
-            val result = runCatching { imageSaver.save(url, "Piku_${workId}_${page + 1}") }
+            val result = if (url.isBlank()) {
+                Result.failure(IllegalStateException("empty image url"))
+            } else {
+                runCatching { imageSaver.save(url, "Piku_${workId}_${page + 1}") }
+            }
             _ui.update { it.copy(savingImage = false) }
             feedback.show(
                 if (result.isSuccess) R.string.detail_save_saved else R.string.detail_save_failed,
@@ -922,18 +952,20 @@ class SourceWorkDetailViewModel @Inject constructor(
         saveAllRunning = true
         viewModelScope.launch {
             try {
-            var ok = 0
-            pages.forEachIndexed { index, item ->
-                val url = item.originalUrl.ifBlank { item.fullUrl }.ifBlank { item.url }
-                val result = runCatching { imageSaver.save(url, "Piku_${workId}_${index + 1}") }
-                if (result.isSuccess) ok += 1
-            }
-            val failed = pages.size - ok
-            when {
-                failed == 0 -> feedback.show(R.string.detail_save_all_success, pages.size)
-                ok == 0 -> feedback.show(R.string.detail_save_failed)
-                else -> feedback.show(R.string.detail_save_all_partial, ok, failed)
-            }
+                var ok = 0
+                pages.indices.forEach { index ->
+                    val item = ensureLazyPageResolved(index) ?: pages[index]
+                    val url = item.originalUrl.ifBlank { item.fullUrl }.ifBlank { item.url }
+                    if (url.isBlank()) return@forEach
+                    val result = runCatching { imageSaver.save(url, "Piku_${workId}_${index + 1}") }
+                    if (result.isSuccess) ok += 1
+                }
+                val failed = pages.size - ok
+                when {
+                    failed == 0 -> feedback.show(R.string.detail_save_all_success, pages.size)
+                    ok == 0 -> feedback.show(R.string.detail_save_failed)
+                    else -> feedback.show(R.string.detail_save_all_partial, ok, failed)
+                }
             } finally {
                 saveAllRunning = false
             }
@@ -945,13 +977,16 @@ class SourceWorkDetailViewModel @Inject constructor(
      * [targetPackage] 为 null 走系统分享面板；定向不可解析时由 UI 回落系统面板。
      */
     fun shareImage(page: Int, targetPackage: String? = null) {
-        val item = _ui.value.pages.getOrNull(page) ?: return
+        if (_ui.value.pages.getOrNull(page) == null) return
         if (_ui.value.sharingImage) return
         shareJob?.cancel()
         shareJob = viewModelScope.launch {
             _ui.update { it.copy(sharingImage = true, sharingTargetPackage = targetPackage) }
             try {
-                val uri = imageShareHelper.getImageUri(item.fullUrl.ifBlank { item.url }, workId, page)
+                val item = ensureLazyPageResolved(page) ?: _ui.value.pages.getOrNull(page)
+                val url = item?.let { it.fullUrl.ifBlank { it.url } }.orEmpty()
+                check(url.isNotBlank()) { "empty image url" }
+                val uri = imageShareHelper.getImageUri(url, workId, page)
                 _ui.update { it.copy(sharingImage = false, sharingTargetPackage = null) }
                 _shareRequest.value = ImageShareRequest(
                     uri = uri,
@@ -1238,6 +1273,11 @@ class SourceWorkDetailViewModel @Inject constructor(
     fun release() {
         imageTranslateJob?.cancel()
         shareJob?.cancel()
+        lazyGeneration++
+        lazyPageRequests.values.forEach { it.cancel() }
+        lazyPageRequests.clear()
+        lazyResolvedPages.clear()
+        lazyImageRecovery.clear()
         translatedImages.clear()
         _ui.update {
             it.copy(
@@ -1257,6 +1297,101 @@ class SourceWorkDetailViewModel @Inject constructor(
         _ui.update { it.copy(showTranslatedImage = translatedImages.containsKey(page)) }
         // 页码 1 起存一份：收藏卡进度条读它（此前这里只切翻译态，图片进度根本没记）
         currentWork?.let { settingsRepository.setImageProgress(it.key, page + 1) }
+        if (currentLazyPages != null) requestLazyPage(page)
+    }
+
+    fun requestLazyPage(page: Int, preloadNext: Boolean = true) {
+        if (currentLazyPages == null) return
+        viewModelScope.launch {
+            ensureLazyPageResolved(page)
+            if (preloadNext) ensureLazyPageResolved(page + 1)
+        }
+    }
+
+    fun onImageError(page: Int, url: String) {
+        viewModelScope.launch {
+            if (currentLazyPages == null || page !in lazyResolvedPages) return@launch
+            if (!lazyImageRecovery.shouldRefresh(page, url, currentLazyPageUrls(page))) return@launch
+            try {
+                ensureLazyPageResolved(page, force = true)
+            } finally {
+                lazyImageRecovery.refreshFinished(page)
+            }
+        }
+    }
+
+    fun onImageLoaded(page: Int, url: String) {
+        viewModelScope.launch {
+            if (currentLazyPages == null) return@launch
+            lazyImageRecovery.onImageLoaded(page, url, currentLazyPageUrls(page))
+        }
+    }
+
+    private fun currentLazyPageUrls(page: Int): Set<String> {
+        val state = _ui.value
+        val workPage = state.pages.getOrNull(page) ?: return emptySet()
+        return buildSet {
+            if (workPage.url.isNotBlank()) add(workPage.url)
+            if (workPage.fullUrl.isNotBlank()) add(workPage.fullUrl)
+            state.detail?.imageUrls?.getOrNull(page)?.takeIf { it.isNotBlank() }?.let(::add)
+        }
+    }
+
+    private suspend fun ensureLazyPageResolved(index: Int, force: Boolean = false): SourceWorkPage? {
+        val work = currentWork ?: return null
+        val lazy = currentLazyPages ?: return null
+        val generation = lazyGeneration
+        if (index !in _ui.value.pages.indices) return null
+        if (!force && index in lazyResolvedPages) return _ui.value.pages.getOrNull(index)
+        val deferred = lazyPageLock.withLock {
+            if (!force && index in lazyResolvedPages) {
+                null
+            } else {
+                val existing = lazyPageRequests[index]
+                if (existing != null && !force) {
+                    existing
+                } else {
+                    existing?.cancel()
+                    viewModelScope.async {
+                        lazy.resolvePage(work, index, force)
+                    }.also { lazyPageRequests[index] = it }
+                }
+            }
+        } ?: return _ui.value.pages.getOrNull(index)
+        val result = deferred.await()
+        lazyPageLock.withLock {
+            if (lazyPageRequests[index] === deferred) lazyPageRequests.remove(index)
+        }
+        if (generation != lazyGeneration) return null
+        return result.fold(
+            onSuccess = { page ->
+                applyLazyPage(index, page)
+                _ui.value.pages.getOrNull(index) ?: page
+            },
+            onFailure = { error ->
+                (error as? AppError)?.let { feedback.show(it.toFeedErrorRes()) }
+                null
+            },
+        )
+    }
+
+    private fun applyLazyPage(index: Int, page: SourceWorkPage) {
+        lazyResolvedPages.add(index)
+        _ui.update { state ->
+            if (index !in state.pages.indices) return@update state
+            val pages = state.pages.toMutableList()
+            pages[index] = page
+            val detail = state.detail
+            val urls = detail?.imageUrls?.toMutableList()
+            val resolvedUrl = page.url.ifBlank { page.fullUrl }
+            if (detail != null && urls != null && index in urls.indices && resolvedUrl.isNotBlank()) {
+                urls[index] = resolvedUrl
+            }
+            state.copy(
+                pages = pages,
+                detail = if (detail != null && urls != null) detail.copy(imageUrls = urls) else detail,
+            )
+        }
     }
 
     /** HD 开关：当前页在原图档与清晰档间切换 */
@@ -1272,10 +1407,17 @@ class SourceWorkDetailViewModel @Inject constructor(
             _ui.update { it.copy(showTranslatedImage = !it.showTranslatedImage) }
             return
         }
-        val imageUrl = _ui.value.detail?.imageUrls?.getOrNull(page) ?: return
         _ui.update { it.copy(imageTranslatingPage = page) }
         imageTranslateJob?.cancel()
         imageTranslateJob = viewModelScope.launch {
+            val resolved = ensureLazyPageResolved(page)
+            val imageUrl = resolved?.let { it.fullUrl.ifBlank { it.url } }?.takeIf { it.isNotBlank() }
+                ?: _ui.value.detail?.imageUrls?.getOrNull(page)?.takeIf { it.isNotBlank() }
+            if (imageUrl == null) {
+                _ui.update { it.copy(imageTranslatingPage = null) }
+                feedback.show(R.string.home_error_network)
+                return@launch
+            }
             val result = translateImageOnce(imageUrl)
             when (result) {
                 is ImageTranslateResult.Success -> {
@@ -1367,12 +1509,12 @@ internal fun inlineImageUrls(
     upgradeToFull: Boolean,
     sourceThumbnailUrl: String = "",
 ): List<String> {
-    val urls = pages.mapNotNull { page ->
+    val urls = pages.map { page ->
         val first = if (upgradeToFull) page.fullUrl else page.url
         val second = if (upgradeToFull) page.url else page.fullUrl
-        first.ifBlank { second }.ifBlank { null }
+        first.ifBlank { second }.ifBlank { "" }
     }
-    val first = urls.firstOrNull() ?: return urls
+    val first = urls.firstOrNull()?.takeIf { it.isNotBlank() } ?: return urls
     val kept = ThumbnailResolver.detailUnderlayUrl(sourceThumbnailUrl, first) ?: return urls
     // 打底期显示的是缩略图原文：kept 必须是同一个串 Coil 模型才不变
     if (kept != sourceThumbnailUrl) return urls

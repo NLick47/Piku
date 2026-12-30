@@ -4,6 +4,7 @@ enum class WorkSource {
     POIPIKU,
     PIXIV,
     AO3,
+    EHENTAI,
 }
 
 /**
