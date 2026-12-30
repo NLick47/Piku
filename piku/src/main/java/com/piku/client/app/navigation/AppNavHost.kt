@@ -38,7 +38,6 @@ import com.piku.client.core.source.SourceLink
 import com.piku.client.core.source.SourceWorkOpen
 import com.piku.client.source.pixiv.ui.author.AuthorProfileScreen
 import com.piku.client.core.ui.downloads.DownloadReaderScreen
-import com.piku.client.core.ui.downloads.DownloadsScreen
 import com.piku.client.core.ui.feature.collection.CollectionScreen
 import com.piku.client.source.poipiku.ui.detail.DetailScreen
 import com.piku.client.core.reader.rememberWorkDetailPrefetch
@@ -57,7 +56,7 @@ import com.piku.client.source.ao3.ui.login.Ao3LoginScreen
 import com.piku.client.source.ehentai.ui.login.EhCookieLoginScreen
 import com.piku.client.source.ehentai.ui.login.EhWebLoginScreen
 import com.piku.client.core.ui.novelcache.NovelCacheReaderScreen
-import com.piku.client.core.ui.novelcache.NovelCacheScreen
+import com.piku.client.core.ui.offline.OfflineLibraryScreen
 import com.piku.client.source.poipiku.ui.publish.PublishScreen
 import com.piku.client.core.ui.feature.search.SearchScreen
 import com.piku.client.core.ui.feature.scopes.ScopesScreen
@@ -80,9 +79,8 @@ object Routes {
     const val AO3_LOGIN = SourceAuthRoutes.AO3_LOGIN
     const val EHENTAI_LOGIN = SourceAuthRoutes.EHENTAI_LOGIN
     const val EHENTAI_COOKIE_LOGIN = "ehentai_cookie_login"
-    const val NOVEL_CACHE = "novel_cache"
+    const val OFFLINE = "offline?tab={tab}"
     const val NOVEL_CACHE_READER = "novel_cache_read/{source}/{workId}"
-    const val DOWNLOADS = "downloads"
     const val DOWNLOAD_READER = "download_read/{source}/{workId}"
     const val HOME = "home"
     const val COLLECTION = "collection"
@@ -144,6 +142,8 @@ object Routes {
 
     fun downloadReader(source: WorkSource, workId: String) =
         "download_read/${source.name}/$workId"
+
+    fun offline(tab: String = "") = "offline?tab=$tab"
 
     /** 管理页删除成功后写回用户主页的标记（SavedStateHandle 返回结果模式） */
     const val KEY_POSTS_CHANGED = "my_posts_changed"
@@ -392,22 +392,23 @@ fun AppNavHost(
                 },
             )
         }
-        composable(Routes.NOVEL_CACHE) {
-            NovelCacheScreen(
+        composable(
+            route = Routes.OFFLINE,
+            arguments = listOf(
+                navArgument("tab") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) { entry ->
+            OfflineLibraryScreen(
+                initialTab = entry.arguments?.getString("tab").orEmpty(),
                 onBack = safePopBack,
-                onOpenReader = { source, workId ->
-                    navController.navigate(Routes.novelCacheReader(source, workId))
-                },
-                onOpenWork = { work -> openWork(work) },
-            )
-        }
-        composable(Routes.DOWNLOADS) {
-            DownloadsScreen(
-                onBack = safePopBack,
-                onOpenWork = { work -> openWork(work) },
-                onOpenReader = { key ->
+                onOpenImageWork = { work -> openWork(work) },
+                onOpenImageReader = { key ->
                     navController.navigate(Routes.downloadReader(key.source, key.workId))
                 },
+                onOpenNovelReader = { source, workId ->
+                    navController.navigate(Routes.novelCacheReader(source, workId))
+                },
+                onOpenNovelWork = { work -> openWork(work) },
             )
         }
         composable(
@@ -511,13 +512,9 @@ fun AppNavHost(
                         // 首页胶囊/引导里点的：同一页，但用户没开过抽屉，返回就回首页
                         navController.navigate(Routes.scopes(source))
                     },
-                    onNovelCacheOpen = {
+                    onOfflineOpen = {
                         backStackEntry.savedStateHandle[KEY_SHOULD_REOPEN_DRAWER] = true
-                        navController.navigate(Routes.NOVEL_CACHE)
-                    },
-                    onDownloadsOpen = {
-                        backStackEntry.savedStateHandle[KEY_SHOULD_REOPEN_DRAWER] = true
-                        navController.navigate(Routes.DOWNLOADS)
+                        navController.navigate(Routes.offline())
                     },
                 )
             }
@@ -855,7 +852,7 @@ fun AppNavHost(
                         )
                     },
                     onOpenDownloads = {
-                        navController.navigate(Routes.DOWNLOADS)
+                        navController.navigate(Routes.offline("images"))
                     },
                     onPoipikuWorkClick = { authorId, workId ->
                         navController.navigate(Routes.detail(authorId, workId))

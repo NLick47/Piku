@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -32,7 +30,6 @@ import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Refresh
@@ -50,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,7 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piku.client.R
 import com.piku.client.core.model.Work
@@ -69,18 +64,12 @@ import com.piku.client.core.model.WorkKey
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.ui.common.CardProgress
 import com.piku.client.core.ui.common.CardProgressLine
-import com.piku.client.core.ui.common.PikuBackButton
 import com.piku.client.core.ui.common.PikuBottomSheet
 import com.piku.client.core.ui.common.PikuSheetSubtitle
 import com.piku.client.core.ui.common.PikuSheetTitle
 import com.piku.client.core.ui.common.labelRes
-import com.piku.client.core.ui.sheets.ConfirmDestructiveDialog
 import com.piku.client.core.ui.theme.GlassHeaderTintDark
 import com.piku.client.core.ui.theme.GlassHeaderTintLight
-import com.piku.client.core.ui.theme.HomeBgBottomDark
-import com.piku.client.core.ui.theme.HomeBgBottomLight
-import com.piku.client.core.ui.theme.HomeBgTopDark
-import com.piku.client.core.ui.theme.HomeBgTopLight
 import com.piku.client.core.ui.theme.LocalDarkTheme
 import com.piku.client.core.ui.theme.PikuColors
 import com.piku.client.core.ui.theme.PikuLayout
@@ -88,63 +77,33 @@ import com.piku.client.core.ui.theme.SoftBorderLight
 import com.piku.client.core.ui.theme.WorkCardBgDark
 import com.piku.client.core.ui.theme.WorkCardBorderDark
 
-/** 离线缓存管理页：源筛选 + 搜索 + 排序 + 长按多选，卡片语言与收藏/历史一致 */
 @Composable
-fun NovelCacheScreen(
-    onBack: () -> Unit,
+internal fun NovelCacheContent(
+    viewModel: NovelCacheViewModel,
+    dark: Boolean,
+    selectionMode: Boolean,
+    selected: Set<WorkKey>,
+    onToggleSelected: (WorkKey) -> Unit,
+    onStartSelection: (WorkKey) -> Unit,
     onOpenReader: (WorkSource, String) -> Unit,
     onOpenWork: (Work) -> Unit,
-    viewModel: NovelCacheViewModel = hiltViewModel(),
+    modifier: Modifier = Modifier,
 ) {
-    val dark = LocalDarkTheme.current
     val items by viewModel.items.collectAsStateWithLifecycle()
     val allItems by viewModel.allItems.collectAsStateWithLifecycle()
-    val totalBytes by viewModel.totalBytes.collectAsStateWithLifecycle()
     val filterSource by viewModel.filterSource.collectAsStateWithLifecycle()
     val query by viewModel.filterQuery.collectAsStateWithLifecycle()
 
-    var selectionMode by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf(emptySet<WorkKey>()) }
     var searchOpen by remember { mutableStateOf(false) }
     var sortSheetOpen by remember { mutableStateOf(false) }
     var actionItem by remember { mutableStateOf<NovelCacheItem?>(null) }
-    var confirmClear by remember { mutableStateOf(false) }
-    var confirmDeleteSelected by remember { mutableStateOf(false) }
-
-    fun exitSelection() {
-        selectionMode = false
-        selected = emptySet()
-    }
 
     val filterActive = filterSource != null || query.isNotBlank()
+    val hasCache = allItems.isNotEmpty()
     val sources = allItems.map { it.summary.key.source }.distinct().sortedBy { it.ordinal }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    if (dark) listOf(HomeBgTopDark, HomeBgBottomDark)
-                    else listOf(HomeBgTopLight, HomeBgBottomLight),
-                ),
-            )
-            .navigationBarsPadding(),
-    ) {
-        if (selectionMode) {
-            SelectionHeader(
-                count = selected.size,
-                onClose = ::exitSelection,
-                onDelete = { confirmDeleteSelected = true },
-            )
-        } else {
-            CacheHeader(
-                count = allItems.size,
-                totalBytes = totalBytes,
-                showClear = allItems.isNotEmpty(),
-                dark = dark,
-                onBack = onBack,
-                onClear = { confirmClear = true },
-            )
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (!selectionMode && hasCache) {
             FilterBar(
                 sources = sources,
                 selectedSource = filterSource,
@@ -162,7 +121,7 @@ fun NovelCacheScreen(
         }
 
         when {
-            items.isEmpty() && filterActive -> {
+            items.isEmpty() && filterActive && hasCache -> {
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -203,23 +162,13 @@ fun NovelCacheScreen(
                             selectedNow = item.summary.key in selected,
                             onClick = {
                                 if (selectionMode) {
-                                    selected = if (item.summary.key in selected) {
-                                        selected - item.summary.key
-                                    } else {
-                                        selected + item.summary.key
-                                    }
+                                    onToggleSelected(item.summary.key)
                                 } else {
-                                    onOpenReader(
-                                        item.summary.key.source,
-                                        item.summary.key.workId,
-                                    )
+                                    onOpenReader(item.summary.key.source, item.summary.key.workId)
                                 }
                             },
                             onLongClick = {
-                                if (!selectionMode) {
-                                    selectionMode = true
-                                    selected = setOf(item.summary.key)
-                                }
+                                if (!selectionMode) onStartSelection(item.summary.key)
                             },
                             onMore = { actionItem = item },
                         )
@@ -259,103 +208,10 @@ fun NovelCacheScreen(
             onDismiss = { sortSheetOpen = false },
         )
     }
-
-    if (confirmClear) {
-        ConfirmDestructiveDialog(
-            title = stringResource(R.string.novel_cache_clear_all_title),
-            message = stringResource(
-                R.string.novel_cache_clear_all_message,
-                novelCacheSize(totalBytes),
-            ),
-            confirmLabel = stringResource(R.string.novel_cache_clear_all),
-            onConfirm = {
-                confirmClear = false
-                viewModel.clearAll()
-            },
-            onDismiss = { confirmClear = false },
-            dark = dark,
-        )
-    }
-
-    if (confirmDeleteSelected) {
-        val picked = allItems.filter { it.summary.key in selected }
-        ConfirmDestructiveDialog(
-            title = stringResource(R.string.novel_cache_delete_selected_title),
-            message = stringResource(
-                R.string.novel_cache_delete_selected_message,
-                picked.size,
-                novelCacheSize(picked.sumOf { it.summary.byteSize }),
-            ),
-            confirmLabel = stringResource(R.string.novel_cache_menu_delete),
-            onConfirm = {
-                confirmDeleteSelected = false
-                viewModel.deleteAll(selected)
-                exitSelection()
-            },
-            onDismiss = { confirmDeleteSelected = false },
-            dark = dark,
-        )
-    }
 }
 
 @Composable
-private fun CacheHeader(
-    count: Int,
-    totalBytes: Long,
-    showClear: Boolean,
-    dark: Boolean,
-    onBack: () -> Unit,
-    onClear: () -> Unit,
-) {
-    HeaderShell(dark = dark) {
-        PikuBackButton(
-            onClick = onBack,
-            dark = dark,
-            contentDescription = stringResource(R.string.back),
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 2.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.novel_cache_title),
-                color = PikuColors.textPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-            Text(
-                text = stringResource(
-                    R.string.novel_cache_page_subtitle,
-                    count,
-                    novelCacheSize(totalBytes),
-                ),
-                color = PikuColors.textFaint,
-                fontSize = 11.sp,
-            )
-        }
-        if (showClear) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onClear),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.DeleteSweep,
-                    contentDescription = stringResource(R.string.novel_cache_clear_all),
-                    tint = PikuColors.textSecondary,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SelectionHeader(
+internal fun NovelCacheSelectionHeader(
     count: Int,
     onClose: () -> Unit,
     onDelete: () -> Unit,

@@ -86,10 +86,8 @@ fun HomeScreen(
     onScopesOpen: (WorkSource) -> Unit,
     /** 首页胶囊菜单/首次引导进的同一个页面：不是从抽屉来的，返回就回首页，不弹抽屉 */
     onScopesFromFeed: (WorkSource) -> Unit,
-    /** 抽屉里的离线缓存：库页语义，返回首页时抽屉重开 */
-    onNovelCacheOpen: () -> Unit = {},
-    /** 抽屉里的离线下载：库页语义，返回首页时抽屉重开 */
-    onDownloadsOpen: () -> Unit = {},
+    /** 抽屉里的离线内容：库页语义，返回首页时抽屉重开 */
+    onOfflineOpen: () -> Unit = {},
 ) {
     val viewModel: HomeViewModel = hiltViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -265,11 +263,9 @@ fun HomeScreen(
         onHistoryClick = onHistoryClick,
         onCollectionClick = onCollectionClick,
         onTagsClick = onTagsClick,
-        novelCacheBytes = novelCacheBytes,
-        onNovelCacheClick = onNovelCacheOpen,
-        downloadBytes = downloadsState.totalBytes,
-        downloadActiveCount = downloadsState.activeCount,
-        onDownloadsClick = onDownloadsOpen,
+        offlineBytes = novelCacheBytes + downloadsState.totalBytes,
+        offlineActiveCount = downloadsState.activeCount,
+        onOfflineClick = onOfflineOpen,
         // 头部点哪里全看这个源自己声明了什么能力，不看谁是"主源"：
         // 未登录 → 它的登录页；有账号主页 → 主页；没有 → 账号页
         onHeaderClick = {

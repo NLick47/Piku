@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -47,25 +44,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piku.client.R
 import com.piku.client.core.download.DownloadItem
 import com.piku.client.core.download.DownloadStatus
 import com.piku.client.core.model.Work
 import com.piku.client.core.model.WorkKey
 import com.piku.client.core.ui.common.PikuAsyncImage
-import com.piku.client.core.ui.common.PikuBackButton
 import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.core.ui.common.labelRes
 import com.piku.client.core.ui.sheets.ConfirmDestructiveDialog
-import com.piku.client.core.ui.theme.GlassHeaderTintDark
-import com.piku.client.core.ui.theme.GlassHeaderTintLight
-import com.piku.client.core.ui.theme.HomeBgBottomDark
-import com.piku.client.core.ui.theme.HomeBgBottomLight
-import com.piku.client.core.ui.theme.HomeBgTopDark
-import com.piku.client.core.ui.theme.HomeBgTopLight
-import com.piku.client.core.ui.theme.LocalDarkTheme
 import com.piku.client.core.ui.theme.PikuColors
 import com.piku.client.core.ui.theme.PikuLayout
 import com.piku.client.core.ui.theme.SoftBorderLight
@@ -74,45 +61,23 @@ import com.piku.client.core.ui.theme.WorkCardBorderDark
 import java.util.Locale
 
 @Composable
-fun DownloadsScreen(
-    onBack: () -> Unit,
+internal fun DownloadsContent(
+    state: DownloadsUiState,
+    dark: Boolean,
     onOpenWork: (Work) -> Unit,
     onOpenReader: (WorkKey) -> Unit,
-    viewModel: DownloadsViewModel = hiltViewModel(),
+    onPause: (DownloadItem) -> Unit,
+    onResume: (DownloadItem) -> Unit,
+    onDelete: (DownloadItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val dark = LocalDarkTheme.current
-    val state by viewModel.state.collectAsStateWithLifecycle()
     var deleteTarget by remember { mutableStateOf<DownloadItem?>(null) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    if (dark) listOf(HomeBgTopDark, HomeBgBottomDark)
-                    else listOf(HomeBgTopLight, HomeBgBottomLight),
-                ),
-            )
-            .navigationBarsPadding(),
-    ) {
-        DownloadsHeader(
-            count = state.items.size,
-            totalBytes = state.totalBytes,
-            activeCount = state.activeCount,
-            resumableCount = state.resumableCount,
-            dark = dark,
-            onBack = onBack,
-            onPauseAll = viewModel::pauseAll,
-            onResumeAll = viewModel::resumeAll,
-        )
-
+    Box(modifier = modifier.fillMaxWidth()) {
         if (state.items.isEmpty()) {
             DownloadsEmptyState()
         } else {
             LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -127,15 +92,14 @@ fun DownloadsScreen(
                                 onOpenWork(item.work)
                             }
                         },
-                        onPause = { viewModel.pause(item) },
-                        onResume = { viewModel.resume(item) },
+                        onPause = { onPause(item) },
+                        onResume = { onResume(item) },
                         onDelete = { deleteTarget = item },
                     )
                 }
             }
         }
     }
-
     deleteTarget?.let { item ->
         ConfirmDestructiveDialog(
             title = stringResource(R.string.download_delete_title),
@@ -147,90 +111,10 @@ fun DownloadsScreen(
             confirmLabel = stringResource(R.string.download_delete_confirm),
             onConfirm = {
                 deleteTarget = null
-                viewModel.delete(item)
+                onDelete(item)
             },
             onDismiss = { deleteTarget = null },
             dark = dark,
-        )
-    }
-}
-
-@Composable
-private fun DownloadsHeader(
-    count: Int,
-    totalBytes: Long,
-    activeCount: Int,
-    resumableCount: Int,
-    dark: Boolean,
-    onBack: () -> Unit,
-    onPauseAll: () -> Unit,
-    onResumeAll: () -> Unit,
-) {
-    val showToggle = activeCount > 0 || resumableCount > 0
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .background(if (dark) GlassHeaderTintDark else GlassHeaderTintLight),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PikuBackButton(
-                onClick = onBack,
-                dark = dark,
-                contentDescription = stringResource(R.string.back),
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 2.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.download_title),
-                    color = PikuColors.textPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-                Text(
-                    text = stringResource(
-                        R.string.download_page_subtitle,
-                        count,
-                        downloadSize(totalBytes),
-                    ),
-                    color = PikuColors.textFaint,
-                    fontSize = 11.sp,
-                )
-            }
-            if (showToggle) {
-                val pause = activeCount > 0
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = if (pause) onPauseAll else onResumeAll),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (pause) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                        contentDescription = stringResource(
-                            if (pause) R.string.download_pause_all else R.string.download_resume_all,
-                        ),
-                        tint = PikuColors.textSecondary,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(PikuColors.border.copy(alpha = 0.6f)),
         )
     }
 }

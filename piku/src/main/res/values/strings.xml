@@ -1287,6 +1287,10 @@
     <string name="llm_discard_title">放弃未保存的修改？</string>
     <string name="llm_discard_message">填写的内容不会保存</string>
     <string name="llm_discard_confirm">放弃修改</string>
+    <string name="offline_title">离线内容</string>
+    <string name="offline_page_subtitle">%1$d 项 · %2$s</string>
+    <string name="offline_tab_images">图片 %1$d</string>
+    <string name="offline_tab_novels">小说 %1$d</string>
     <string name="download_title">离线下载</string>
     <string name="download_page_subtitle">%1$d 部 · %2$s</string>
     <string name="download_unused">未使用</string>

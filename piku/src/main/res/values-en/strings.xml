@@ -1287,6 +1287,10 @@
     <string name="llm_discard_title">Discard unsaved changes?</string>
     <string name="llm_discard_message">What you entered will not be saved</string>
     <string name="llm_discard_confirm">Discard</string>
+    <string name="offline_title">Offline content</string>
+    <string name="offline_page_subtitle">%1$d items · %2$s</string>
+    <string name="offline_tab_images">Images %1$d</string>
+    <string name="offline_tab_novels">Novels %1$d</string>
     <string name="download_title">Downloads</string>
     <string name="download_page_subtitle">%1$d works · %2$s</string>
     <string name="download_unused">Not used</string>
