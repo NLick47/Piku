@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,11 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -118,11 +111,6 @@ fun OfflineLibraryScreen(
                 tab == OfflineTab.IMAGES &&
                     (downloadsState.activeCount > 0 || downloadsState.resumableCount > 0)
             val pauseActive = downloadsState.activeCount > 0
-            val actionIcon: ImageVector? = when {
-                showDownloadToggle -> if (pauseActive) Icons.Outlined.Pause else Icons.Outlined.PlayArrow
-                tab == OfflineTab.NOVELS && novelItems.isNotEmpty() -> Icons.Outlined.DeleteSweep
-                else -> null
-            }
             val actionLabel: String? = when {
                 showDownloadToggle -> stringResource(
                     if (pauseActive) R.string.download_pause_all else R.string.download_resume_all,
@@ -145,7 +133,6 @@ fun OfflineLibraryScreen(
                 totalBytes = totalBytes,
                 dark = dark,
                 onBack = onBack,
-                actionIcon = actionIcon,
                 actionLabel = actionLabel,
                 onAction = onAction,
             )
@@ -242,7 +229,6 @@ private fun OfflineHeader(
     totalBytes: Long,
     dark: Boolean,
     onBack: () -> Unit,
-    actionIcon: ImageVector?,
     actionLabel: String?,
     onAction: (() -> Unit)?,
 ) {
@@ -285,9 +271,9 @@ private fun OfflineHeader(
                     fontSize = 11.sp,
                 )
             }
-            if (actionIcon != null && actionLabel != null && onAction != null) {
+            if (actionLabel != null && onAction != null) {
                 val shape = RoundedCornerShape(16.dp)
-                Row(
+                Box(
                     modifier = Modifier
                         .height(32.dp)
                         .clip(shape)
@@ -298,16 +284,9 @@ private fun OfflineHeader(
                             shape,
                         )
                         .clickable(onClick = onAction)
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = actionIcon,
-                        contentDescription = null,
-                        tint = PikuColors.textSecondary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = actionLabel,
                         color = PikuColors.textPrimary,
