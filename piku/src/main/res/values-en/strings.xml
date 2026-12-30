@@ -1311,7 +1311,7 @@
     <string name="download_dock_start">Download</string>
     <string name="download_dock_resume">Resume</string>
     <string name="download_dock_retry">Retry</string>
-    <string name="download_dock_read">Read offline</string>
+    <string name="download_dock_read">Read</string>
     <string name="download_dock_progress">%1$d / %2$d</string>
     <string name="download_started">Added to downloads</string>
     <string name="download_paused_toast">Download paused</string>
