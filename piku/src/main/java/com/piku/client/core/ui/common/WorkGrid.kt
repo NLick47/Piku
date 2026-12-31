@@ -97,10 +97,13 @@ internal fun seamlessThumbUrl(url: String): String {
     if (!downgraded.startsWith("https://i.pximg.net/")) return downgraded
     val raw = downgraded.removePrefix("https://i.pximg.net/")
     val path = if (raw.startsWith("c/")) raw.removePrefix("c/").substringAfter('/') else raw
-    if (!path.startsWith("img-master/")) return downgraded
     val square = when {
-        path.endsWith("_master1200.jpg") -> path.removeSuffix("_master1200.jpg") + "_square1200.jpg"
-        path.endsWith("_square1200.jpg") -> path
+        path.startsWith("img-master/") && path.endsWith("_master1200.jpg") ->
+            path.removeSuffix("_master1200.jpg") + "_square1200.jpg"
+        path.startsWith("img-master/") && path.endsWith("_square1200.jpg") -> path
+        path.startsWith("custom-thumb/") && path.endsWith("_master1200.jpg") ->
+            path.removeSuffix("_master1200.jpg") + "_custom1200.jpg"
+        path.startsWith("custom-thumb/") && path.endsWith("_custom1200.jpg") -> path
         else -> return downgraded
     }
     return "https://i.pximg.net/c/360x360_70/$square"

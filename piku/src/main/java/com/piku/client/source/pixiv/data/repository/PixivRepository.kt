@@ -1027,7 +1027,11 @@ internal fun pixivProportionalThumb(url: String): String {
     if (!url.startsWith("https://i.pximg.net/c/")) return url
     if (!WEB_CROPPED_THUMB_SUFFIX.containsMatchIn(url)) return url
     val path = url.removePrefix("https://i.pximg.net/c/").substringAfter('/')
-    return "https://i.pximg.net/" + WEB_CROPPED_THUMB_SUFFIX.replace(path, "_master1200.jpg")
+    return if (path.startsWith("custom-thumb/")) {
+        "https://i.pximg.net/c/540x540_70/$path"
+    } else {
+        "https://i.pximg.net/" + WEB_CROPPED_THUMB_SUFFIX.replace(path, "_master1200.jpg")
+    }
 }
 
 internal fun pixivRelatedThumb(url: String): String {

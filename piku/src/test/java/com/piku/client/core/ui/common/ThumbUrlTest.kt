@@ -26,9 +26,19 @@ class ThumbUrlTest {
     }
 
     @Test
+    fun seamlessCustomThumbUsesCustomSquareFile() {
+        assertEquals(
+            "https://i.pximg.net/c/360x360_70/custom-thumb/img/a/2_p0_custom1200.jpg",
+            seamlessThumbUrl("https://i.pximg.net/c/250x250_80_a2/custom-thumb/img/a/2_p0_custom1200.jpg"),
+        )
+        assertEquals(
+            "https://i.pximg.net/c/360x360_70/custom-thumb/img/a/2_p0_custom1200.jpg",
+            seamlessThumbUrl("https://i.pximg.net/custom-thumb/img/a/2_p0_master1200.jpg"),
+        )
+    }
+
+    @Test
     fun seamlessUnknownPixivShapeIsLeftUntouched() {
-        val custom = "https://i.pximg.net/c/250x250_80_a2/custom-thumb/img/a/2_p0_custom1200.jpg"
-        assertEquals(custom, seamlessThumbUrl(custom))
         val unknown = "https://i.pximg.net/c/540x540_70/img-master/img/a/3_p0.jpg"
         assertEquals(unknown, seamlessThumbUrl(unknown))
     }

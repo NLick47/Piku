@@ -1471,7 +1471,13 @@ class SourceWorkDetailViewModel @Inject constructor(
     // ---------------- 图片翻译（与 poipiku 详情同款：点按钮翻译，再点切原/译） ----------------
 
     fun onImagePageChanged(page: Int) {
-        _ui.update { it.copy(showTranslatedImage = translatedImages.containsKey(page)) }
+        if (_ui.value.pages.isEmpty()) return
+        _ui.update {
+            it.copy(
+                showTranslatedImage = translatedImages.containsKey(page),
+                imageProgressPage = page + 1,
+            )
+        }
         // 页码 1 起存一份：收藏卡进度条读它（此前这里只切翻译态，图片进度根本没记）
         currentWork?.let { settingsRepository.setImageProgress(it.key, page + 1) }
         if (currentLazyPages != null) requestLazyPage(page)

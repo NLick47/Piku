@@ -885,9 +885,9 @@ class PixivSearchSourceTest {
             "https://i.pximg.net/c/250x250_80_a2/img-master/img/a/1_p0.jpg",
             pixivProportionalThumb("https://i.pximg.net/c/250x250_80_a2/img-master/img/a/1_p0.jpg"),
         )
-        // custom1200（新作品 custom-thumb 形态）同样升级
+        // custom1200（新作品 custom-thumb 形态）走 custom 文件名，不存在 master1200 文件
         assertEquals(
-            "https://i.pximg.net/custom-thumb/img/a/2_p0_master1200.jpg",
+            "https://i.pximg.net/c/540x540_70/custom-thumb/img/a/2_p0_custom1200.jpg",
             pixivProportionalThumb("https://i.pximg.net/c/250x250_80_a2/custom-thumb/img/a/2_p0_custom1200.jpg"),
         )
     }
