@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.ui.detail.TranslateChip
 import com.piku.client.core.ui.theme.AccentDark
@@ -194,8 +194,8 @@ internal fun TagsTranslateChip(
         )
         if (translating) {
             Spacer(Modifier.width(4.dp))
-            CircularProgressIndicator(
-                modifier = Modifier.size(10.dp),
+            PikuLoadingIndicator(
+                size = 10.dp,
                 strokeWidth = 1.5.dp,
                 color = PikuColors.textSecondary,
             )
@@ -228,8 +228,8 @@ internal fun HeadlineTranslateChip(
         )
         if (translating) {
             Spacer(Modifier.width(4.dp))
-            CircularProgressIndicator(
-                modifier = Modifier.size(10.dp),
+            PikuLoadingIndicator(
+                size = 10.dp,
                 strokeWidth = 1.5.dp,
                 color = PikuColors.textSecondary,
             )

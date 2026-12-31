@@ -567,6 +567,13 @@ class SettingsRepository @Inject constructor(
     private fun mangaHintKey(scrollMode: Boolean): String =
         if (scrollMode) KEY_MANGA_HINT_SCROLL_SEEN else KEY_MANGA_HINT_PAGED_SEEN
 
+    fun detailDockGuideSeen(): Boolean =
+        prefs.getBoolean(KEY_DETAIL_DOCK_GUIDE_SHOWN, false)
+
+    fun markDetailDockGuideSeen() {
+        prefs.edit().putBoolean(KEY_DETAIL_DOCK_GUIDE_SHOWN, true).apply()
+    }
+
     /**
      * 读取某作品的阅读进度（百分比 0~100，0 表示无进度）。
      * 用百分比而非像素偏移存储，避免字号调整后滚动位置错位。
@@ -1010,6 +1017,7 @@ class SettingsRepository @Inject constructor(
         /** 漫画阅读器操作提示的已展示标记，按形态各一份；改文案时升版本后缀即可再提示一次 */
         const val KEY_MANGA_HINT_PAGED_SEEN = "manga_hint_paged_seen_v1"
         const val KEY_MANGA_HINT_SCROLL_SEEN = "manga_hint_scroll_seen_v1"
+        private const val KEY_DETAIL_DOCK_GUIDE_SHOWN = "detail_dock_guide_shown_v1"
         const val KEY_NOVEL_PROGRESS_PREFIX = "novel_progress_"
         const val KEY_IMAGE_PROGRESS_PREFIX = "image_progress_"
         const val KEY_CUSTOM_BACKGROUND_PATH = "custom_background_path"

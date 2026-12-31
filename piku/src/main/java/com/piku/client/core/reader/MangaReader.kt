@@ -135,6 +135,8 @@ fun MangaReader(
     markHintSeen: (scrollMode: Boolean) -> Unit = {},
     /** 调试入口：清掉标记让提示重新出现 */
     onReplayHints: () -> Unit = {},
+    onImageError: (Int, String) -> Unit = { _, _ -> },
+    onImageLoaded: (Int, String) -> Unit = { _, _ -> },
 ) {
     val view = LocalView.current
     val activity = remember(view) { view.context.findActivity() }
@@ -331,6 +333,8 @@ fun MangaReader(
                 onLongPressImage = onLongPressImage,
                 onHdFailed = onHdToggle,
                 onTapCenter = onTapCenter,
+                onImageError = onImageError,
+                onImageLoaded = onImageLoaded,
             )
         } else {
             PagedReader(
@@ -348,6 +352,8 @@ fun MangaReader(
                 onHdFailed = onHdToggle,
                 onStep = ::step,
                 onTapCenter = onTapCenter,
+                onImageError = onImageError,
+                onImageLoaded = onImageLoaded,
             )
         }
 
@@ -470,6 +476,8 @@ private fun PagedReader(
     onHdFailed: (Int) -> Unit,
     onStep: (Int) -> Unit,
     onTapCenter: () -> Unit,
+    onImageError: (Int, String) -> Unit,
+    onImageLoaded: (Int, String) -> Unit,
 ) {
     val pagerState = rememberPagerState(
         pageCount = { images.size },
@@ -484,6 +492,7 @@ private fun PagedReader(
         // 页内容就是视口：按实测尺寸预热，翻页才命中内存里那一张
         pageSizePx = viewportSize.takeIf { it.width > 0 && it.height > 0 }
             ?.let { CoilSize(it.width, it.height) },
+        onError = onImageError,
     )
     // 铺满宽时每页要能上下滚：比例也在这里测，容器高度正好等于图的高度
     val aspects = rememberSaveable(saver = AspectMapSaver) { mutableStateMapOf<Int, Float>() }
@@ -544,6 +553,8 @@ private fun PagedReader(
                 contentScale = if (settings.fillWidth) ContentScale.FillWidth else ContentScale.Fit,
                 onLongPress = { onLongPressImage(index) },
                 onHdError = { onHdFailed(index) },
+                onImageError = { url -> onImageError(index, url) },
+                onImageLoaded = { url -> onImageLoaded(index, url) },
                 // 只有铺满宽要按比例定高；整页模式传 null，省掉一次必然的重组
                 onIntrinsicAspect = if (settings.fillWidth) {
                     { aspects[index] = it }
@@ -620,6 +631,8 @@ private fun ScrollReader(
     onLongPressImage: (Int) -> Unit,
     onHdFailed: (Int) -> Unit,
     onTapCenter: () -> Unit,
+    onImageError: (Int, String) -> Unit,
+    onImageLoaded: (Int, String) -> Unit,
 ) {
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = initialPage.coerceIn(0, images.lastIndex.coerceAtLeast(0)),
@@ -664,6 +677,8 @@ private fun ScrollReader(
                 contentScale = ContentScale.Fit,
                 onLongPress = { onLongPressImage(index) },
                 onHdError = { onHdFailed(index) },
+                onImageError = { url -> onImageError(index, url) },
+                onImageLoaded = { url -> onImageLoaded(index, url) },
                 onIntrinsicAspect = { aspects[index] = it },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -687,6 +702,8 @@ private fun PageCell(
     modifier: Modifier = Modifier,
     onIntrinsicAspect: ((Float) -> Unit)? = null,
     onHdError: () -> Unit = {},
+    onImageError: (String) -> Unit = { _ -> },
+    onImageLoaded: (String) -> Unit = { _ -> },
 ) {
     val bitmap = if (imageTranslated) translatedImages[pageIndex] else null
     if (bitmap != null) {
@@ -707,6 +724,8 @@ private fun PageCell(
             onIntrinsicAspect = onIntrinsicAspect,
             onLongPress = onLongPress,
             onHdError = onHdError,
+            onImageError = onImageError,
+            onImageLoaded = onImageLoaded,
             modifier = modifier,
         )
     }

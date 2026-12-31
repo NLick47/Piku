@@ -28,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -55,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.translation.AuthMode
 import com.piku.client.core.translation.ManualProvider
@@ -309,8 +309,8 @@ internal fun LlmActionButton(
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(14.dp),
+            PikuLoadingIndicator(
+                size = 14.dp,
                 color = fg,
                 strokeWidth = 1.5.dp,
             )
@@ -499,8 +499,8 @@ internal fun TestStatusText(
             color = secondary,
             modifier = modifier,
             icon = {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(11.dp),
+                PikuLoadingIndicator(
+                    size = 11.dp,
                     color = secondary,
                     strokeWidth = 1.4.dp,
                 )

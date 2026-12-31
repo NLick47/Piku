@@ -207,10 +207,21 @@ internal object FavoriteSyncMerge {
                     // 两端都收藏过时取更晚的时间
                     addedAt = maxOf(localWork.addedAt, remoteWork?.addedAt ?: 0L),
                     contentBackedUp = localWork.contentBackedUp || (remoteWork?.contentBackedUp ?: false),
+                    sourceKey = localWork.sourceKey.ifBlank { remoteWork?.sourceKey.orEmpty() },
                 )
             }
         }
     }
+}
+
+
+internal fun FavoriteSyncData.withoutSyncSources(excludedSources: Set<String>): FavoriteSyncData {
+    if (excludedSources.isEmpty()) return this
+    return copy(
+        works = works.filterNot { it.source in excludedSources },
+        memberships = memberships.filterNot { it.source in excludedSources },
+        tombstones = tombstones.filterNot { it.source != null && it.source in excludedSources },
+    )
 }
 
 internal class FavoriteSyncSnapshotStore(

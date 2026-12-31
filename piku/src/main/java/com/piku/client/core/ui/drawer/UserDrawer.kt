@@ -2,7 +2,7 @@ package com.piku.client.core.ui.drawer
 
 import com.piku.client.core.privacy.AppLockController
 import com.piku.client.core.ui.sheets.ConfirmDestructiveDialog
-import com.piku.client.core.ui.novelcache.novelCacheSize
+import com.piku.client.core.ui.downloads.downloadSize
 
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -135,9 +135,9 @@ fun UserDrawer(
     onHistoryClick: () -> Unit,
     onCollectionClick: () -> Unit,
     onTagsClick: () -> Unit,
-    /** 离线正文缓存：库区常显入口，trailing 报占用 */
-    novelCacheBytes: Long = 0L,
-    onNovelCacheClick: () -> Unit = {},
+    offlineBytes: Long = 0L,
+    offlineActiveCount: Int = 0,
+    onOfflineClick: () -> Unit = {},
     /** 头部左侧：主源进个人主页、其它源进账号页、未登录进对应源的登录页 */
     onHeaderClick: () -> Unit,
     /** 头部右侧 chevron 与菜单行：进账号管理页 */
@@ -194,8 +194,9 @@ fun UserDrawer(
                 onHistoryClick = onHistoryClick,
                 onCollectionClick = onCollectionClick,
                 onTagsClick = onTagsClick,
-                novelCacheBytes = novelCacheBytes,
-                onNovelCacheClick = onNovelCacheClick,
+                offlineBytes = offlineBytes,
+                offlineActiveCount = offlineActiveCount,
+                onOfflineClick = onOfflineClick,
                 onHeaderClick = onHeaderClick,
                 onAccountsClick = onAccountsClick,
                 onAccountAction = onAccountAction,
@@ -249,8 +250,9 @@ private fun DrawerPanel(
     onHistoryClick: () -> Unit,
     onCollectionClick: () -> Unit,
     onTagsClick: () -> Unit,
-    novelCacheBytes: Long,
-    onNovelCacheClick: () -> Unit,
+    offlineBytes: Long,
+    offlineActiveCount: Int,
+    onOfflineClick: () -> Unit,
     onHeaderClick: () -> Unit,
     onAccountsClick: () -> Unit,
     onAccountAction: () -> Unit,
@@ -275,6 +277,7 @@ private fun DrawerPanel(
     // 源专属条目：当前源的插件在组合期声明，外壳只按槽位摆放、用同一套行组件渲染
     val contributions = sourceDrawer?.contributions(drawerScope).orEmpty()
     val accountEntries = contributions.entriesIn(DrawerSlot.Account)
+    val sourceEntries = contributions.entriesIn(DrawerSlot.Source)
     val libraryEntries = contributions.entriesIn(DrawerSlot.Library)
     val settingsEntries = contributions.entriesIn(DrawerSlot.Settings)
     val settingsExpandedEntries = contributions.entriesIn(DrawerSlot.SettingsExpanded)
@@ -378,13 +381,16 @@ private fun DrawerPanel(
             )
             DrawerMenuRow(
                 icon = Icons.Outlined.DownloadForOffline,
-                label = stringResource(R.string.novel_cache_title),
-                trailing = if (novelCacheBytes > 0) {
-                    novelCacheSize(novelCacheBytes)
-                } else {
-                    stringResource(R.string.novel_cache_unused)
+                label = stringResource(R.string.offline_title),
+                trailing = when {
+                    offlineActiveCount > 0 -> stringResource(
+                        R.string.download_drawer_active,
+                        offlineActiveCount,
+                    )
+                    offlineBytes > 0 -> downloadSize(offlineBytes)
+                    else -> stringResource(R.string.download_unused)
                 },
-                onClick = onNovelCacheClick,
+                onClick = onOfflineClick,
                 dark = dark,
                 accent = iconAccent,
             )
@@ -417,6 +423,16 @@ private fun DrawerPanel(
                 dark = dark,
                 accent = iconAccent,
             )
+            sourceEntries.forEach { entry ->
+                DrawerMenuRow(
+                    icon = entry.icon,
+                    label = entry.label,
+                    onClick = entry.onClick,
+                    dark = dark,
+                    accent = iconAccent,
+                    trailing = entry.trailing,
+                )
+            }
             // 本源接管了成人行的（如 pixiv：R-18 由账号侧服务端管控，开关无效）不再渲染
             if (sourceDrawer?.ownsAdultRow != true) {
                 ToggleRow(

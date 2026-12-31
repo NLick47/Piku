@@ -44,7 +44,6 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -83,6 +82,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.data.SyncResult
 import com.piku.client.core.data.SyncState
@@ -452,8 +452,8 @@ private fun SyncHeroCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
+                        PikuLoadingIndicator(
+                            size = 20.dp,
                             color = StatusSyncing,
                             strokeWidth = 2.dp,
                         )
@@ -751,8 +751,8 @@ private fun PrimaryActionButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (running) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
+                PikuLoadingIndicator(
+                    size = 18.dp,
                     color = ink,
                     strokeWidth = 2.dp,
                 )
@@ -827,8 +827,8 @@ private fun SecondaryActionButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (running) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
+                PikuLoadingIndicator(
+                    size = 16.dp,
                     color = contentColor,
                     strokeWidth = 2.dp,
                 )

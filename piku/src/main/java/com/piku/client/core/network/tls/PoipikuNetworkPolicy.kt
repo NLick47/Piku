@@ -43,6 +43,34 @@ object PoipikuNetworkPolicy {
             sni = null,
             trustedSans = setOf("archiveofourown.org", "*.archiveofourown.org"),
         ),
+        "e-hentai.org" to SniRule(
+            sni = null,
+            trustedSans = setOf("e-hentai.org", "*.e-hentai.org"),
+        ),
+        "www.e-hentai.org" to SniRule(
+            sni = null,
+            trustedSans = setOf("e-hentai.org", "*.e-hentai.org"),
+        ),
+        "api.e-hentai.org" to SniRule(
+            sni = null,
+            trustedSans = setOf("e-hentai.org", "*.e-hentai.org"),
+        ),
+        "forums.e-hentai.org" to SniRule(
+            sni = null,
+            trustedSans = setOf("e-hentai.org", "*.e-hentai.org"),
+        ),
+        "exhentai.org" to SniRule(
+            sni = null,
+            trustedSans = setOf("exhentai.org", "*.exhentai.org"),
+        ),
+        "www.exhentai.org" to SniRule(
+            sni = null,
+            trustedSans = setOf("exhentai.org", "*.exhentai.org"),
+        ),
+        "s.exhentai.org" to SniRule(
+            sni = null,
+            trustedSans = setOf("exhentai.org", "*.exhentai.org"),
+        ),
     )
 
     /**

@@ -69,6 +69,9 @@ class ImageRouteController(
 
         @Volatile
         var inlineHdDecision: Boolean? = null
+
+        @Volatile
+        var relayBlockedUntil: Long = 0L
     }
 
     private val routes: Map<ImageUpstream, Route> = ImageUpstream.entries.associateWith { upstream ->
@@ -77,7 +80,12 @@ class ImageRouteController(
             relay = persistedRelay(upstream),
             // 测速样本的时效窗口用单调钟：改时间不该把"刚测的"变成"过期"
             speed = RouteSpeed(runtime.monotonicNow),
-        )
+        ).also { route ->
+            val blockedRemaining = prefs.getLong(keyOf(upstream) + KEY_RELAY_BLOCK_SUFFIX, 0L) - runtime.now()
+            if (blockedRemaining > 0) {
+                route.relayBlockedUntil = runtime.monotonicNow() + blockedRemaining
+            }
+        }
     }
 
     @Volatile
@@ -118,6 +126,9 @@ class ImageRouteController(
     /** 原生通道刚失败过就先别碰它：每试它一次都要吃满一个地址的超时 */
     fun canTryNative(upstream: ImageUpstream): Boolean =
         runtime.monotonicNow() >= stateOf(upstream).nativeBlockUntil
+
+    fun canTryRelay(upstream: ImageUpstream): Boolean =
+        runtime.monotonicNow() >= stateOf(upstream).relayBlockedUntil
 
     fun canTryRelayNative(upstream: ImageUpstream): Boolean =
         runtime.monotonicNow() >= stateOf(upstream).relayNativeBlockUntil
@@ -161,6 +172,7 @@ class ImageRouteController(
 
     /** 判死之后的旧样本不能推翻判死；新证据仍可，没证据就沿用粘住的结论 */
     private fun byMeasuredSpeed(state: Route): Boolean {
+        if (runtime.monotonicNow() < state.relayBlockedUntil) return false
         val direct = state.speed.rate(relay = false, since = state.directDownAt) ?: return state.relay
         if (direct >= RouteSpeed.FAST_ENOUGH_BYTES_PER_SEC) return false
         val relay = state.speed.rate(relay = true)
@@ -250,6 +262,17 @@ class ImageRouteController(
         }
     }
 
+    fun markRelayBlocked(upstream: ImageUpstream) = ifAuto {
+        val state = stateOf(upstream)
+        state.relayBlockedUntil = runtime.monotonicNow() + RELAY_BLOCK_MS
+        prefs.edit()
+            .putLong(keyOf(upstream) + KEY_RELAY_BLOCK_SUFFIX, runtime.now() + RELAY_BLOCK_MS)
+            .apply()
+        state.directDown = false
+        state.directDownAt = Long.MIN_VALUE
+        setRelay(upstream, false, "中转返回拦截页，改回直连", respectCooldown = false)
+    }
+
     /**
      * 中转不可达。直连同时也已被判定不通时，两条常规线路就都废了：
      * 这时先按"试一次原生"处理（4s 预算），比每张图再各白等一轮便宜得多。
@@ -297,6 +320,15 @@ class ImageRouteController(
             return
         }
         val now = runtime.monotonicNow()
+        if (relay && now < state.relayBlockedUntil) {
+            state.lastDecision = Decision(
+                route = ImageRoute.DIRECT,
+                reason = "$reason（中转拦截冷却中，保持直连）",
+                atMillis = runtime.now(),
+                applied = true,
+            )
+            return
+        }
         // 直连与中转同时全挂时，每请求都来回翻转会反复打满两种链路的连接数，
         // 也给 DoHDns 制造无谓的失败记录。冷却期内不翻，让状态粘住、尽快失败。
         if (respectCooldown && now - state.lastFlipAt < FLIP_COOLDOWN_MS) {
@@ -329,13 +361,17 @@ class ImageRouteController(
     private fun keyOf(upstream: ImageUpstream): String = when (upstream) {
         ImageUpstream.PIXIV -> KEY_AUTO_RELAY_PIXIV
         ImageUpstream.POIPIKU -> KEY_AUTO_RELAY
+        ImageUpstream.EHENTAI -> KEY_AUTO_RELAY_EHENTAI
     }
 
     private companion object {
         const val KEY_AUTO_RELAY = "image_route_auto_relay"
         const val KEY_AUTO_RELAY_PIXIV = "image_route_auto_relay_pixiv"
+        const val KEY_AUTO_RELAY_EHENTAI = "image_route_auto_relay_ehentai"
         const val FLIP_COOLDOWN_MS = 20_000L
+        const val RELAY_BLOCK_MS = 10 * 60_000L
         const val KEY_STAMP_SUFFIX = "_at"
+        const val KEY_RELAY_BLOCK_SUFFIX = "_relay_blocked_until"
         const val PERSIST_TTL_MS = 6 * 60 * 60_000L
 
         /** 原生通道成功后的粘性时长：期间不再为每张图重试两条已知不通的线路 */

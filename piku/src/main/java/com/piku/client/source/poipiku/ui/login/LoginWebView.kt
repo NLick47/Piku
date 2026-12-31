@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.core.ui.common.PikuBackButton
 import com.piku.client.core.ui.theme.HomeBgBottomDark
 import com.piku.client.core.ui.theme.HomeBgBottomLight
@@ -160,13 +160,13 @@ internal fun LoginWebScreen(
     onBack: () -> Unit,
     onNavigate: (String) -> Boolean,
     modifier: Modifier = Modifier,
+    userAgent: String = LOGIN_WEB_VIEW_USER_AGENT,
     onPageSettled: () -> Unit = {},
     onRetry: () -> Unit = {},
     onUserInteraction: () -> Unit = {},
     overlay: @Composable BoxScope.(state: WebPageState, retryPage: () -> Unit) -> Unit,
 ) {
     var pageState by remember { mutableStateOf(WebPageState.LOADING) }
-
     val currentUrl by rememberUpdatedState(url)
 
     val web = remember { WebViewHandle() }
@@ -177,8 +177,11 @@ internal fun LoginWebScreen(
     var loadStartedAt by remember { mutableLongStateOf(0L) }
 
     fun settle(reason: String) {
-        if (settledEpoch == loadEpoch) return
         if (pageState == WebPageState.FAILED) return
+        if (settledEpoch == loadEpoch) {
+            onPageSettled()
+            return
+        }
         settledEpoch = loadEpoch
         Log.d(
             TAG,
@@ -255,7 +258,7 @@ internal fun LoginWebScreen(
                         val createdAt = SystemClock.elapsedRealtime()
                         WebView(context).apply {
                             web.view = this
-                            applyLoginWebSettings()
+                            applyLoginWebSettings(userAgent)
                             // 只记"碰过"，不消费事件：拦住事件会让整个页面点不动
                             setOnTouchListener { _, _ ->
                                 onUserInteraction()
@@ -297,9 +300,10 @@ internal fun LoginWebScreen(
                 )
 
                 if (pageState == WebPageState.LOADING) {
-                    CircularProgressIndicator(
+                    PikuLoadingIndicator(
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = 18.dp),
                         color = PikuColors.accent,
+                        size = 40.dp,
                         strokeWidth = 2.dp,
                     )
                 }

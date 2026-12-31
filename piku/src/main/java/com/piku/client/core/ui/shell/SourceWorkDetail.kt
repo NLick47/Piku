@@ -1,6 +1,4 @@
 package com.piku.client.core.ui.shell
-import com.piku.client.source.pixiv.ui.detail.BookmarkHeartFab
-import com.piku.client.source.pixiv.ui.detail.HeartFabBackToTopGap
 import com.piku.client.source.pixiv.ui.detail.PixivDetailContent
 import com.piku.client.source.pixiv.ui.novel.NovelDetailContent
 import com.piku.client.core.ui.novelcache.novelCacheReaderStatus
@@ -10,6 +8,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Environment
 import android.util.Log
 import android.net.Uri
 import androidx.compose.foundation.Canvas
@@ -64,11 +63,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piku.client.R
 import com.piku.client.core.storage.media.ShareTargets
+import com.piku.client.core.download.DownloadStatus
 import com.piku.client.core.model.Work
 import com.piku.client.core.model.WorkKind
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.model.key
+import com.piku.client.core.ui.detail.ArchiveExportSheet
+import com.piku.client.core.ui.detail.ArchiveExportEvent
 import com.piku.client.core.ui.detail.DETAIL_TOP_BAR_HEIGHT
+import com.piku.client.core.ui.detail.DetailActionDock
 import com.piku.client.source.poipiku.ui.detail.DetailSkeleton
 import com.piku.client.core.ui.detail.DetailTopBar
 import com.piku.client.core.ui.common.FeedbackHost
@@ -99,6 +102,8 @@ import kotlinx.coroutines.launch
 
 /** 滚过这个距离（约半屏）显示回顶悬浮按钮；直跳阈值走首页同款语义（HomeContent.scrollToTopSmart） */
 private val DETAIL_BACK_TO_TOP_AFTER = 300.dp
+private val DETAIL_DOCK_BACK_TO_TOP_GAP = 64.dp
+private val DETAIL_DOCK_SNACKBAR_CLEARANCE = 76.dp
 
 @Composable
 internal fun SourceWorkDetailScreen(
@@ -107,8 +112,11 @@ internal fun SourceWorkDetailScreen(
     /** 顶栏「回首页」：弹回首页（跨过中间的收藏/历史等页面），与 poipiku 详情同语义 */
     onHomeClick: () -> Unit,
     onOpenAuthor: (Work) -> Unit,
+    authorClickable: Boolean = true,
     /** 点相关作品：压栈进新详情；栈深上限由导航层统一把关 */
     onRelatedClick: (Work) -> Unit,
+    onOpenDownload: (Work) -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
     onPoipikuWorkClick: (Long, Long) -> Unit,
     onTagClick: (String) -> Unit,
     /** 登录墙的「去登录」：进 pixiv 登录页；登录成功弹回本页后 VM 自动重拉 */
@@ -127,7 +135,6 @@ internal fun SourceWorkDetailScreen(
     var viewerPage by remember(work.id) { mutableStateOf(-1) }
     var imageActionPage by remember(work.id) { mutableStateOf(-1) }
     var favoriteSheetVisible by remember(work.id) { mutableStateOf(false) }
-    var heartFabHidden by remember(work.id) { mutableStateOf(false) }
     // 图区已上屏的图：看图器拿它当零延迟垫底，不依赖任何缓存命中
     val shownPainters = remember(work.id) { mutableStateMapOf<Int, Painter>() }
     val context = LocalContext.current
@@ -142,6 +149,7 @@ internal fun SourceWorkDetailScreen(
     // 保存权限（Q 以下）：与 poipiku 详情同一套 launcher + 待办标记
     var pendingSavePage by remember { mutableStateOf(-1) }
     var pendingSaveAll by remember { mutableStateOf(false) }
+    var pendingArchiveOpen by remember { mutableStateOf(false) }
     fun hasSavePermission(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(
@@ -152,14 +160,17 @@ internal fun SourceWorkDetailScreen(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         val page = pendingSavePage
+        val openArchive = pendingArchiveOpen
         when {
+            granted && openArchive -> viewModel.openArchiveSheet()
             granted && pendingSaveAll -> viewModel.saveAllImages()
             granted && page >= 0 -> viewModel.saveImage(page)
-            !granted && (page >= 0 || pendingSaveAll) ->
+            !granted && (page >= 0 || pendingSaveAll || openArchive) ->
                 scope.launch { snackbarHostState.showSnackbar(savePermissionMessage) }
         }
         pendingSavePage = -1
         pendingSaveAll = false
+        pendingArchiveOpen = false
     }
     fun requestSaveImage(page: Int) {
         if (hasSavePermission()) {
@@ -177,9 +188,34 @@ internal fun SourceWorkDetailScreen(
             permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
     }
+    fun requestOpenArchive() {
+        if (hasSavePermission()) {
+            viewModel.openArchiveSheet()
+        } else {
+            pendingArchiveOpen = true
+            permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
 
     LaunchedEffect(work.id) {
         viewModel.shareSheetDismiss.collect { imageActionPage = -1 }
+    }
+
+    LaunchedEffect(work.id) {
+        viewModel.archiveEvents.collect { event ->
+            when (event) {
+                is ArchiveExportEvent.Download -> {
+                    val started = enqueueArchiveDownload(context, work, event.url)
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            context.getString(
+                                if (started) R.string.archive_started else R.string.archive_download_failed,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
     }
 
     // 分享准备完成 → 拉起分享（定向不可解析静静回落系统面板；只有确认未安装才提示）——与 poipiku 同逻辑
@@ -288,6 +324,9 @@ internal fun SourceWorkDetailScreen(
         }
         val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
             DETAIL_TOP_BAR_HEIGHT + 12.dp
+        val showDock = detail != null &&
+            work.kind != WorkKind.NOVEL &&
+            (state.downloadSupported || state.archiveSupported)
 
         when {
             state.loading && detail == null -> DetailSkeleton(topInset = topInset)
@@ -314,7 +353,7 @@ internal fun SourceWorkDetailScreen(
                     )
                 } else {
                     Text(
-                        text = stringResource(R.string.home_error_network),
+                        text = stringResource(state.errorRes ?: R.string.home_error_network),
                         color = PikuColors.textSecondary,
                         fontSize = 13.sp,
                     )
@@ -384,7 +423,10 @@ internal fun SourceWorkDetailScreen(
                     initialImagePage = state.imageProgressPage,
                     // 列表卡带了作品真实宽高：图区首帧就按真比例摆，别按方裁缩略图的比例摆
                     knownAspect = work.thumbAspectOrNull(),
+                    prefetchEnabled = viewerPage < 0,
                     onImageShown = { page, painter -> shownPainters[page] = painter },
+                    onImageLoaded = viewModel::onImageLoaded,
+                    onImageError = viewModel::onImageError,
                     // 点击随时放行：viewerImages 在页表没回来时用屏上打底图兜底，页表到了自动补全
                     onImageClick = { page ->
                         val images = viewModel.viewerImages
@@ -395,6 +437,7 @@ internal fun SourceWorkDetailScreen(
                                 "viewer open page=$page pagesReady=${state.pages.isNotEmpty()} " +
                                     "underlay=${item?.thumbnailUrl} full=${item?.fullUrl}",
                             )
+                            viewModel.requestLazyPage(page)
                             viewerPage = page
                         }
                     },
@@ -406,6 +449,7 @@ internal fun SourceWorkDetailScreen(
                     onAuthorClick = {
                         onOpenAuthor(work.copy(authorUser = detail.authorUser.ifBlank { work.authorUser }))
                     },
+                    authorClickable = authorClickable,
                     imageTranslated = state.showTranslatedImage,
                     imageTranslatingPage = state.imageTranslatingPage,
                     translatedImages = state.translatedImages,
@@ -428,7 +472,6 @@ internal fun SourceWorkDetailScreen(
                     onBookmarkToggle = viewModel::toggleFavorite,
                     onBookmarkLongPress = { favoriteSheetVisible = true },
                     onFollowClick = viewModel::toggleFollow,
-                    onHeartFabHiddenChange = { heartFabHidden = it },
                 )
             }
         }
@@ -521,14 +564,27 @@ internal fun SourceWorkDetailScreen(
         // 相关作品点开 = 导航层压栈新的 SOURCE_DETAIL（每层独立 VM），本层不再自己叠浮层
 
         // 层级与 poipiku 详情一致：顶栏先渲染，看图器盖过它，Snackbar 盖过看图器
-        if (work.source == WorkSource.PIXIV && work.kind != WorkKind.NOVEL) {
-            BookmarkHeartFab(
-                hidden = heartFabHidden,
+        if (showDock) {
+            DetailActionDock(
+                download = state.download,
+                downloadSupported = state.downloadSupported,
+                archiveSupported = state.archiveSupported,
                 favorited = state.isFavorite,
                 dark = dark,
-                onToggle = viewModel::toggleFavorite,
-                onLongPress = { favoriteSheetVisible = true },
-                modifier = Modifier.align(Alignment.BottomEnd),
+                showGuideHint = state.dockGuideVisible,
+                onPrimaryClick = {
+                    when (state.download?.status) {
+                        DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> onOpenDownloads()
+                        DownloadStatus.COMPLETED -> onOpenDownload(work)
+                        else -> viewModel.onDownloadAction()
+                    }
+                },
+                onPauseClick = viewModel::onDownloadAction,
+                onArchive = ::requestOpenArchive,
+                onFavoriteClick = viewModel::toggleFavorite,
+                onFavoriteLongClick = { favoriteSheetVisible = true },
+                onDismissGuide = viewModel::dismissDockGuide,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
         BackToTopFab(
@@ -536,11 +592,7 @@ internal fun SourceWorkDetailScreen(
             isScrolling = isScrolling,
             onGoTop = { scrollState.scrollToTopSmart(scope) },
             dark = dark,
-            bottomExtra = if (work.source == WorkSource.PIXIV && work.kind != WorkKind.NOVEL && !heartFabHidden) {
-                HeartFabBackToTopGap
-            } else {
-                0.dp
-            },
+            bottomExtra = if (showDock) DETAIL_DOCK_BACK_TO_TOP_GAP else 0.dp,
         )
         DetailTopBar(
             onBack = onBack,
@@ -624,6 +676,8 @@ internal fun SourceWorkDetailScreen(
             hintSeen = viewModel::mangaHintSeen,
             markHintSeen = viewModel::markMangaHintSeen,
             onReplayHints = viewModel::resetMangaHints,
+            onImageError = viewModel::onImageError,
+            onImageLoaded = viewModel::onImageLoaded,
         )
         // 阅读器盖在顶栏与详情之上，与 poipiku 详情页同级
         // 分章源（AO3）的正文在 chapters 里、novelText 为空：两者有一个就够开阅读器
@@ -673,7 +727,9 @@ internal fun SourceWorkDetailScreen(
         FeedbackHost(channel = viewModel.feedback, snackbarHostState = snackbarHostState)
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = if (showDock) DETAIL_DOCK_SNACKBAR_CLEARANCE else 0.dp),
         )
         if (favoriteSheetVisible && state.detail != null) {
             FavoriteSheet(
@@ -698,5 +754,37 @@ internal fun SourceWorkDetailScreen(
                 },
             )
         }
+        if (state.archiveSheet.visible) {
+            ArchiveExportSheet(
+                state = state.archiveSheet,
+                dark = dark,
+                onDismiss = viewModel::dismissArchiveSheet,
+                onSelect = viewModel::downloadArchive,
+                onLoginClick = {
+                    viewModel.dismissArchiveSheet()
+                    onLoginClick()
+                },
+                onRetry = viewModel::openArchiveSheet,
+            )
+        }
     }
 }
+
+private fun enqueueArchiveDownload(context: android.content.Context, work: Work, url: String): Boolean =
+    runCatching {
+        val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
+            ?: return false
+        val title = work.title.ifBlank { "gallery-${work.id}" }
+        val safeTitle = title.replace(Regex("""[\\/:*?\"<>|]"""), "_").trim().take(80).ifBlank { "gallery" }
+        val fileName = "${work.id}-$safeTitle.zip"
+        val request = android.app.DownloadManager.Request(Uri.parse(url))
+            .setMimeType("application/zip")
+            .setTitle(title)
+            .setDescription(fileName)
+            .setNotificationVisibility(
+                android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
+            )
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+        manager.enqueue(request)
+        true
+    }.getOrDefault(false)

@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -44,6 +43,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.ui.theme.PikuColors
 import kotlinx.coroutines.launch
@@ -99,8 +99,8 @@ internal fun DiagnosticsDialog(
                         modifier = Modifier.weight(1f),
                     )
                     if (loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
+                        PikuLoadingIndicator(
+                            size = 14.dp,
                             strokeWidth = 1.5.dp,
                             color = PikuColors.textSecondary,
                         )

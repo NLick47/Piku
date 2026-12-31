@@ -18,6 +18,7 @@ fun FavoriteEntity.toWork(): Work {
         r18 = r18,
         source = source,
         kind = kind,
+        sourceKey = sourceKey,
     )
 }
 
@@ -36,6 +37,7 @@ fun HistoryEntity.toWork(): Work {
         r18 = r18,
         source = source,
         kind = kind,
+        sourceKey = sourceKey,
     )
 }
 
@@ -50,6 +52,7 @@ fun Work.toFavoriteEntity(addedAt: Long = System.currentTimeMillis()) = Favorite
     imageCount = imageCount,
     r18 = r18,
     addedAt = addedAt,
+    sourceKey = sourceKey,
 )
 
 fun Work.toHistoryEntity(visitedAt: Long = System.currentTimeMillis()) = HistoryEntity(
@@ -63,6 +66,7 @@ fun Work.toHistoryEntity(visitedAt: Long = System.currentTimeMillis()) = History
     imageCount = imageCount,
     r18 = r18,
     visitedAt = visitedAt,
+    sourceKey = sourceKey,
 )
 
 fun FavoriteEntity.toSyncWork(): com.piku.client.core.model.SyncWork =
@@ -78,4 +82,5 @@ fun FavoriteEntity.toSyncWork(): com.piku.client.core.model.SyncWork =
         r18 = r18,
         addedAt = addedAt,
         contentBackedUp = contentBackedUp,
+        sourceKey = sourceKey,
     )

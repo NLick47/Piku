@@ -1,5 +1,6 @@
 package com.piku.client.core.storage.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import com.piku.client.core.model.WorkSource
@@ -17,4 +18,5 @@ data class HistoryEntity(
     val imageCount: Int,
     val r18: Boolean,
     val visitedAt: Long,
+    @ColumnInfo(defaultValue = "") val sourceKey: String = "",
 )

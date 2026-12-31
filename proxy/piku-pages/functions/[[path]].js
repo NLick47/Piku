@@ -38,6 +38,10 @@ const PIXIV_IMG_REFERER = "https://www.pixiv.net/";
 /** 应用接口是另一个 zone，bot 策略未必与主站一致，单独开一条便于对比 */
 const PIXIV_APP_UPSTREAM = "https://app-api.pixiv.net";
 const PIXIV_APP_PREFIX = "/pxapi";
+const EH_IMG_PREFIX = "/ehimg";
+const EH_IMG_REFERER = "https://e-hentai.org/";
+const EH_IMG_EXACT_HOSTS = new Set(["ehgt.org", "s.exhentai.org"]);
+const EH_IMG_HOST_SUFFIXES = [".ehgt.org", ".hath.network"];
 const DOH_UPSTREAM = "https://cloudflare-dns.com/dns-query";
 
 /** 模型目录密文（piku-models 的 catalog 分支）：国内直连 GitHub raw 被墙，这里由 CF 出口回源 */
@@ -109,6 +113,9 @@ export async function onRequest(context) {
   }
   if (url.pathname === PIXIV_IMG_PREFIX || url.pathname.startsWith(PIXIV_IMG_PREFIX + "/")) {
     return pixivImage(request, url, waitUntil);
+  }
+  if (url.pathname === EH_IMG_PREFIX || url.pathname.startsWith(EH_IMG_PREFIX + "/")) {
+    return ehentaiImage(request, url, waitUntil);
   }
   // 精确匹配：宽松匹配会跟图片回源路径打架（其余路径都是透传上游）
   if (url.pathname === CATALOG_PATH) return catalog(request, waitUntil);
@@ -225,6 +232,71 @@ async function pixivImage(request, url, waitUntil) {
     origin = await fetch(upstreamUrl, { method: request.method, headers });
   } catch (e) {
     return new Response("pximg upstream error: " + e.message, { status: 502, headers: CORS });
+  }
+
+  const h = new Headers(origin.headers);
+  if (origin.ok) {
+    h.set("Cache-Control", `public, max-age=${CACHE_TTL}, immutable`);
+  } else {
+    h.set("Cache-Control", "no-store");
+  }
+  const resp = new Response(origin.body, {
+    status: origin.status,
+    statusText: origin.statusText,
+    headers: h,
+  });
+
+  if (cacheable && origin.ok) waitUntil(cache.put(cacheKey, resp.clone()));
+  return withCors(resp);
+}
+
+function isAllowedEhImageHost(host) {
+  const h = host.toLowerCase();
+  return EH_IMG_EXACT_HOSTS.has(h) || EH_IMG_HOST_SUFFIXES.some((suffix) => h.endsWith(suffix));
+}
+
+function ehImageReferer(host) {
+  const h = host.toLowerCase();
+  return h === "exhentai.org" || h.endsWith(".exhentai.org") ? "https://exhentai.org/" : EH_IMG_REFERER;
+}
+
+async function ehentaiImage(request, url, waitUntil) {
+  const rest = url.pathname.slice(EH_IMG_PREFIX.length);
+  const parts = rest.split("/");
+  if (parts.length < 4) {
+    return new Response("bad ehimg path", { status: 400, headers: CORS });
+  }
+  const host = parts[1];
+  const port = parts[2];
+  const portNum = Number(port);
+  if (!isAllowedEhImageHost(host) || !/^\d{1,5}$/.test(port) || portNum < 1 || portNum > 65535) {
+    return new Response("bad ehimg target", { status: 400, headers: CORS });
+  }
+  const path = "/" + parts.slice(3).join("/");
+  const upstreamUrl = `https://${host}:${port}${path}${url.search}`;
+  const cacheable = request.method === "GET";
+  const cache = caches.default;
+  const cacheKey = new Request(upstreamUrl, { method: "GET" });
+
+  if (cacheable) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return withCors(hit);
+  }
+
+  const headers = {
+    "User-Agent": "Mozilla/5.0",
+    "Referer": ehImageReferer(host),
+    "Accept": "image/avif,image/webp,image/*,*/*;q=0.8",
+  };
+
+  let origin;
+  try {
+    origin = await fetch(upstreamUrl, { method: request.method, headers });
+  } catch (e) {
+    return new Response("ehimg upstream error: " + e.message, {
+      status: 502,
+      headers: { ...CORS, "Cache-Control": "no-store" },
+    });
   }
 
   const h = new Headers(origin.headers);

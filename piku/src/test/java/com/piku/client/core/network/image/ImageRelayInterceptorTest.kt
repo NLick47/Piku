@@ -7,7 +7,11 @@ import com.piku.client.core.network.http.okResponse
 import com.piku.client.core.storage.prefs.InMemorySharedPreferences
 import com.piku.client.core.storage.prefs.SettingsRepository
 import com.piku.client.core.model.ImageRouteMode
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -234,6 +238,58 @@ class ImageRelayInterceptorTest {
         }
         val controller = ImageRouteController(settings, stickyPrefs, runtime)
         return Triple(ImageRelayInterceptor(controller), controller, stickyPrefs)
+    }
+
+    private fun cloudflareBlocked(request: Request, contentType: String = "text/html"): Response =
+        Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_2)
+            .code(403)
+            .message("Forbidden")
+            .header("Server", "cloudflare")
+            .header("Content-Type", "$contentType; charset=UTF-8")
+            .body("AccessDenied".toResponseBody(contentType.toMediaType()))
+            .build()
+
+    @Test
+    fun cloudflareBlockedRelayFallsBackToDirectAndLeavesStickyRelay() {
+        val (interceptor, controller, stickyPrefs) = stickyRelayInterceptor()
+
+        val first = chain(results = listOf(cloudflareBlocked(cdnRequest), okResponse(cdnRequest)))
+        val response = interceptor.intercept(first)
+
+        assertEquals(200, response.code)
+        assertEquals(listOf("pic-relay.cyou", ImageUpstream.POIPIKU.host), first.hosts)
+        assertFalse("被拦截的中转不能粘住", controller.useRelay(ImageUpstream.POIPIKU))
+        assertFalse(stickyPrefs.getBoolean("image_route_auto_relay", true))
+    }
+
+    @Test
+    fun cloudflareXmlBlockAlsoLeavesRelayAndStaysDirectAfterDirectFailure() {
+        val (interceptor, controller, stickyPrefs) = stickyRelayInterceptor()
+
+        val first = chain(results = listOf(cloudflareBlocked(cdnRequest, "application/xml"), okResponse(cdnRequest)))
+        val response = interceptor.intercept(first)
+
+        assertEquals(200, response.code)
+        assertEquals(listOf("pic-relay.cyou", ImageUpstream.POIPIKU.host), first.hosts)
+        assertFalse(controller.useRelay(ImageUpstream.POIPIKU))
+        assertFalse(stickyPrefs.getBoolean("image_route_auto_relay", true))
+
+        controller.markDirectFailed(ImageUpstream.POIPIKU)
+        assertFalse("拦截冷却期内直连失败也不能翻回坏中转", controller.useRelay(ImageUpstream.POIPIKU))
+    }
+
+    @Test
+    fun directFailureSkipsBlockedRelayDuringCooldown() {
+        val (interceptor, controller, _) = stickyRelayInterceptor()
+        controller.markRelayBlocked(ImageUpstream.POIPIKU)
+
+        val directRequest = chain(results = listOf(IOException("direct boom")))
+        val thrown = runCatching { interceptor.intercept(directRequest) }.exceptionOrNull()
+
+        assertTrue(thrown is IOException)
+        assertEquals(listOf(ImageUpstream.POIPIKU.host), directRequest.hosts)
     }
 
     @Test

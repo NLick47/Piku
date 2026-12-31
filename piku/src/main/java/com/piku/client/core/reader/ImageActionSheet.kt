@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.storage.media.ShareTargets
 import com.piku.client.core.ui.common.PikuBottomSheet
@@ -387,9 +387,9 @@ private fun ActionRow(
             }
         }
         when (trailingState) {
-            TrailingState.Loading -> CircularProgressIndicator(
+            TrailingState.Loading -> PikuLoadingIndicator(
                 strokeWidth = 2.dp,
-                modifier = Modifier.size(if (dense) 14.dp else 16.dp),
+                size = if (dense) 14.dp else 16.dp,
             )
             TrailingState.Hint -> Text(
                 text = stringResource(R.string.detail_share_not_installed),
@@ -583,10 +583,10 @@ private fun ReaderActionRow(
             }
         }
         when {
-            loading -> CircularProgressIndicator(
+            loading -> PikuLoadingIndicator(
                 strokeWidth = 2.dp,
                 color = ReaderFg,
-                modifier = Modifier.size(16.dp),
+                size = 16.dp,
             )
             trailingHint != null -> Text(text = trailingHint, color = ReaderFgMuted, fontSize = 11.sp)
             else -> Icon(

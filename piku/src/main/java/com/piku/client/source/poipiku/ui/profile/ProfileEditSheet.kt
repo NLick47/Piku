@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.model.UserProfile
 import com.piku.client.core.ui.common.PikuBottomSheet
@@ -145,8 +145,8 @@ fun ProfileEditSheet(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
+                        PikuLoadingIndicator(
+                            size = 16.dp,
                             strokeWidth = 2.dp,
                             color = AccentDark,
                         )
@@ -228,8 +228,8 @@ fun ProfileEditSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 if (state.savingName) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
+                    PikuLoadingIndicator(
+                        size = 18.dp,
                         strokeWidth = 2.dp,
                         color = Color.White,
                     )

@@ -75,6 +75,7 @@ data class SyncWork(
     val addedAt: Long,
     /** 该作品的内容是否已备份到 WebDAV */
     val contentBackedUp: Boolean = false,
+    val sourceKey: String = "",
 ) {
     /** 未知源（更新版本客户端写入的）给 null：本地写不进去，但云端保留原样 */
     val workSource: WorkSource?

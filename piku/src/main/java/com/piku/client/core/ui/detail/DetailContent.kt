@@ -48,7 +48,6 @@ import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
@@ -97,7 +96,10 @@ import coil3.compose.AsyncImage
 import coil3.size.Size as CoilSize
 import com.piku.client.R
 import com.piku.client.core.ui.common.LinkSegment
+import com.piku.client.core.ui.common.PikuLoadingIndicator
+import com.piku.client.core.ui.common.PikuLoadingOverlay
 import com.piku.client.core.ui.common.LinkText
+import com.piku.client.core.ui.common.PikuAsyncImage
 import com.piku.client.core.data.ThumbnailResolver
 import com.piku.client.core.model.WorkDetail
 import com.piku.client.core.model.TranslatedFields
@@ -181,6 +183,7 @@ internal fun DetailContent(
     initialImagePage: Int = 0,
     /** 内联图区画哪一档（长度与 [WorkDetail.imageUrls] 一致）；null = 用后者，OCR/分享也取后者 */
     displayImageUrls: List<String>? = null,
+    prefetchEnabled: Boolean = true,
     /** 版面：[DetailLayout.AuthorFirst] 记录卡式（作者在图前），[DetailLayout.ImageFirst] p站版（图通栏置顶） */
     layout: DetailLayout = DetailLayout.AuthorFirst,
     /** append 还在路上（HTML 阶段的内容已画出）：图区先不显示页码角标 */
@@ -248,6 +251,7 @@ internal fun DetailContent(
                 sourceThumbnailUrl = sourceThumbnailUrl,
                 initialImagePage = initialImagePage,
                 displayImageUrls = displayImageUrls,
+                prefetchEnabled = prefetchEnabled,
                 fullBleed = imageFirst,
                 loadingMore = loadingMore,
                 onFirstImageLoaded = onFirstImageLoaded,
@@ -638,6 +642,7 @@ internal fun ImagePager(
     knownAspect: Float? = null,
     /** 内联画哪一档（长度与 detail.imageUrls 一致）；null = 用 detail.imageUrls */
     displayImageUrls: List<String>? = null,
+    prefetchEnabled: Boolean = true,
     /** 通栏：图左右到边、高度上限按屏高放宽（p站版）；圆角也去掉 */
     fullBleed: Boolean = false,
     /** append 还在路上：页码角标先不显示（此刻的页数只有主图这一张） */
@@ -669,6 +674,8 @@ internal fun ImagePager(
     onPageChanged: ((Int) -> Unit)? = null,
     /** 该页有图成功上屏：把 painter 交出去（pixiv 详情拿它给看图器当零延迟垫底） */
     onImageShown: ((Int, Painter) -> Unit)? = null,
+    onImageLoaded: ((Int, String) -> Unit)? = null,
+    onImageError: ((Int, String) -> Unit)? = null,
 ) {
     val urls = displayImageUrls ?: detail.imageUrls
     val initialPage = remember(initialImagePage, urls.size) {
@@ -747,6 +754,8 @@ internal fun ImagePager(
         urls = urls,
         currentPage = pagerState.currentPage,
         pageSizePx = pageSizePx,
+        onError = onImageError,
+        enabled = prefetchEnabled,
     )
     // 图区高度这条链路的诊断：每换一次 URL 档位打一行，能看出高度是被哪一步改的
     LaunchedEffect(urls, knownAspect) {
@@ -893,35 +902,53 @@ internal fun ImagePager(
                                 },
                             )
                         }
-                        AsyncImage(
-                            model = rememberAnimatedImage(urls[page]),
-                            contentDescription = detail.title,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .combinedClickable(
-                                    onClick = { onImageClick(page) },
-                                    onLongClick = { onImageLongPress(page) },
-                                )
-                                .imageTone(PikuColors.contentImageTone),
-                            contentScale = ContentScale.Fit,
-                            onSuccess = { state ->
-                                // 取 painter 的固有尺寸换算宽高比，不依赖 result 的具体图片类型
-                                val size = state.painter.intrinsicSize
-                                if (size.width > 0f && size.height > 0f && !(aspectSeeded && page == 0)) {
-                                    aspectCache[page] = size.width / size.height
-                                }
-                                Log.d(
-                                    "PikuDiag",
-                                    "pixivImage main page=$page url=${diagImageUrl(urls[page])} " +
-                                        "intrinsic=${size.width.toInt()}x${size.height.toInt()} " +
-                                        "used=${!(aspectSeeded && page == 0)} boxNow=${imageHeightDp}dp",
-                                )
-                                shownUrls[page] = urls[page]
-                                // 首图已经在屏上了：此刻再解析原图 URL，不和它抢带宽
-                                if (page == 0) onFirstImageLoaded()
-                                onImageShown?.invoke(page, state.painter)
-                            },
-                        )
+                        val url = urls[page]
+                        if (url.isBlank()) {
+                            PikuLoadingOverlay(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .combinedClickable(
+                                        onClick = { onImageClick(page) },
+                                        onLongClick = { onImageLongPress(page) },
+                                    ),
+                                color = PikuColors.accent,
+                                size = 22.dp,
+                            )
+                        } else {
+                            PikuAsyncImage(
+                                model = rememberAnimatedImage(url),
+                                contentDescription = detail.title,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .combinedClickable(
+                                        onClick = { onImageClick(page) },
+                                        onLongClick = { onImageLongPress(page) },
+                                    )
+                                    .imageTone(PikuColors.contentImageTone),
+                                contentScale = ContentScale.Fit,
+                                loadingColor = PikuColors.accent,
+                                loadingSize = 22.dp,
+                                onSuccess = { state ->
+                                    // 取 painter 的固有尺寸换算宽高比，不依赖 result 的具体图片类型
+                                    val size = state.painter.intrinsicSize
+                                    if (size.width > 0f && size.height > 0f && !(aspectSeeded && page == 0)) {
+                                        aspectCache[page] = size.width / size.height
+                                    }
+                                    Log.d(
+                                        "PikuDiag",
+                                        "pixivImage main page=$page url=${diagImageUrl(url)} " +
+                                            "intrinsic=${size.width.toInt()}x${size.height.toInt()} " +
+                                            "used=${!(aspectSeeded && page == 0)} boxNow=${imageHeightDp}dp",
+                                    )
+                                    shownUrls[page] = url
+                                    // 首图已经在屏上了：此刻再解析原图 URL，不和它抢带宽
+                                    if (page == 0) onFirstImageLoaded()
+                                    onImageShown?.invoke(page, state.painter)
+                                    onImageLoaded?.invoke(page, url)
+                                },
+                                onError = { onImageError?.invoke(page, url) },
+                            )
+                        }
                     }
                 }
             }
@@ -934,9 +961,8 @@ internal fun ImagePager(
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 2.dp,
+                    PikuLoadingIndicator(
+                        size = 14.dp,
                         color = Color.White,
                     )
                     Spacer(Modifier.width(6.dp))
@@ -1124,8 +1150,8 @@ private fun PasswordBox(
                 ),
             ) {
                 if (loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                    PikuLoadingIndicator(
+                        size = 16.dp,
                         strokeWidth = 2.dp,
                     )
                 } else {

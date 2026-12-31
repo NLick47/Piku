@@ -22,6 +22,7 @@ import com.piku.client.core.model.WorkKey
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.source.BackupWork
 import com.piku.client.core.source.SourceContentBackup
+import com.piku.client.core.source.SourceRegistry
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +118,7 @@ class WebDavSyncRepository @Inject constructor(
     private val settingsRepository: SettingsRepository,
     /** 各源的内容备份实现，按源查表；没实现的源只同步元数据 */
     contentBackups: Set<@JvmSuppressWildcards SourceContentBackup>,
+    sourceRegistry: SourceRegistry,
     @Named("main") private val mainClient: OkHttpClient,
     private val json: Json,
     @ApplicationContext private val appContext: Context,
@@ -125,6 +127,9 @@ class WebDavSyncRepository @Inject constructor(
 
     private val contentBackupBySource: Map<WorkSource, SourceContentBackup> =
         contentBackups.associateBy { it.source }
+    private val webDavExcludedSourceNames: Set<String> = WorkSource.entries
+        .filter { sourceRegistry.byIdOrNull(it)?.webDavFavoriteSync == false }
+        .mapTo(mutableSetOf()) { it.name }
 
     private val _syncState = MutableStateFlow(SyncState.IDLE)
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
@@ -206,7 +211,9 @@ class WebDavSyncRepository @Inject constructor(
         webDavClient.ensureDirectory(url, "piku", credentials)
         val localFolders = favoriteFolderDao.observeFolders().first()
         val localFavorites = favoriteDao.observeAll(WorkSource.entries).first()
+            .filterNot { it.source.name in webDavExcludedSourceNames }
         val allMemberships = readAllMemberships(localFolders)
+            .filterNot { (_, membership) -> membership.source.name in webDavExcludedSourceNames }
         Log.d(TAG, "executeSync: local folders=${localFolders.size} favorites=${localFavorites.size} memberships=${allMemberships.size}")
 
         val merged = if (skipMerge) {
@@ -221,7 +228,8 @@ class WebDavSyncRepository @Inject constructor(
                 )
             }
             val remoteData = (remote as? RemotePayload.Usable)?.data
-            val snapshot = snapshotStore.read()
+                ?.withoutSyncSources(webDavExcludedSourceNames)
+            val snapshot = snapshotStore.read()?.withoutSyncSources(webDavExcludedSourceNames)
             Log.d(TAG, "executeSync: remoteData=${if (remoteData == null) "null" else "folders=${remoteData.folders.size} works=${remoteData.works.size}"} snapshot=${snapshot != null}")
             FavoriteSyncMerge.merge(
                 localFolders = localFolders,
@@ -431,6 +439,7 @@ class WebDavSyncRepository @Inject constructor(
                         r18 = work.r18,
                         addedAt = work.addedAt,
                         contentBackedUp = work.contentBackedUp,
+                        sourceKey = work.sourceKey,
                     ),
                 )
             }
@@ -476,6 +485,7 @@ class WebDavSyncRepository @Inject constructor(
         var backedUpCount = 0
         for (work in data.works) {
             val source = work.workSource ?: continue
+            if (source.name in webDavExcludedSourceNames) continue
             val backup = contentBackupBySource[source] ?: continue
             val key = WorkKey(source, work.workId)
             if (key !in historyKeys) continue

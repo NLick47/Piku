@@ -43,7 +43,6 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -81,6 +80,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.model.AuthorProfile
 import com.piku.client.core.model.Work
@@ -697,8 +697,8 @@ private fun AuthorProfileBody(
                         )
                         if (translating) {
                             Spacer(Modifier.width(4.dp))
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(10.dp),
+                            PikuLoadingIndicator(
+                                size = 10.dp,
                                 strokeWidth = 1.5.dp,
                                 color = PikuColors.textSecondary,
                             )

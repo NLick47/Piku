@@ -30,12 +30,14 @@ import com.piku.client.core.model.FollowUser
 import com.piku.client.core.model.Work
 import com.piku.client.core.model.WorkKind
 import com.piku.client.core.model.WorkSource
+import com.piku.client.core.model.key
 import com.piku.client.core.source.AuthorPageStyle
 import com.piku.client.core.source.SourceAuthRoutes
 import com.piku.client.core.source.SourceAuthorOpen
 import com.piku.client.core.source.SourceLink
 import com.piku.client.core.source.SourceWorkOpen
 import com.piku.client.source.pixiv.ui.author.AuthorProfileScreen
+import com.piku.client.core.ui.downloads.DownloadReaderScreen
 import com.piku.client.core.ui.feature.collection.CollectionScreen
 import com.piku.client.source.poipiku.ui.detail.DetailScreen
 import com.piku.client.core.reader.rememberWorkDetailPrefetch
@@ -51,8 +53,10 @@ import com.piku.client.source.poipiku.ui.myposts.MyPostsScreen
 import com.piku.client.source.pixiv.ui.login.PixivLoginScreen
 import com.piku.client.source.ao3.ui.author.Ao3AuthorScreen
 import com.piku.client.source.ao3.ui.login.Ao3LoginScreen
+import com.piku.client.source.ehentai.ui.login.EhCookieLoginScreen
+import com.piku.client.source.ehentai.ui.login.EhWebLoginScreen
 import com.piku.client.core.ui.novelcache.NovelCacheReaderScreen
-import com.piku.client.core.ui.novelcache.NovelCacheScreen
+import com.piku.client.core.ui.offline.OfflineLibraryScreen
 import com.piku.client.source.poipiku.ui.publish.PublishScreen
 import com.piku.client.core.ui.feature.search.SearchScreen
 import com.piku.client.core.ui.feature.scopes.ScopesScreen
@@ -73,13 +77,16 @@ object Routes {
     const val REGISTER = "register"
     const val PIXIV_LOGIN = SourceAuthRoutes.PIXIV_LOGIN
     const val AO3_LOGIN = SourceAuthRoutes.AO3_LOGIN
-    const val NOVEL_CACHE = "novel_cache"
+    const val EHENTAI_LOGIN = SourceAuthRoutes.EHENTAI_LOGIN
+    const val EHENTAI_COOKIE_LOGIN = "ehentai_cookie_login"
+    const val OFFLINE = "offline?tab={tab}"
     const val NOVEL_CACHE_READER = "novel_cache_read/{source}/{workId}"
+    const val DOWNLOAD_READER = "download_read/{source}/{workId}"
     const val HOME = "home"
     const val COLLECTION = "collection"
     const val DETAIL = "detail/{authorId}/{workId}?thumb={thumb}"
     const val SOURCE_DETAIL =
-        "source_detail/{source}/{kind}/{authorId}/{workId}?thumb={thumb}&title={title}&authorName={authorName}&avatar={avatar}&r18={r18}&count={count}&len={len}"
+        "source_detail/{source}/{kind}/{authorId}/{workId}?thumb={thumb}&title={title}&authorName={authorName}&avatar={avatar}&r18={r18}&count={count}&len={len}&manga={manga}&key={key}"
     const val HISTORY = "history"
     const val FOLLOW_USERS = "follow_users/{source}"
     const val BLOCK_USERS = "block_users"
@@ -133,6 +140,11 @@ object Routes {
     fun novelCacheReader(source: WorkSource, workId: String) =
         "novel_cache_read/${source.name}/$workId"
 
+    fun downloadReader(source: WorkSource, workId: String) =
+        "download_read/${source.name}/$workId"
+
+    fun offline(tab: String = "") = "offline?tab=$tab"
+
     /** 管理页删除成功后写回用户主页的标记（SavedStateHandle 返回结果模式） */
     const val KEY_POSTS_CHANGED = "my_posts_changed"
 
@@ -158,7 +170,8 @@ object Routes {
             // 张数要带：详情页据此写历史/收藏，缺了这两处角标就永远是 0
             "&count=${work.imageCount}" +
             "&len=${work.textLength}" +
-            "&manga=${work.isManga}"
+            "&manga=${work.isManga}" +
+            "&key=${Uri.encode(work.sourceKey)}"
 }
 
 /**
@@ -364,14 +377,48 @@ fun AppNavHost(
                 onSuccess = safePopBack,
             )
         }
-        composable(Routes.NOVEL_CACHE) {
-            NovelCacheScreen(
+        composable(Routes.EHENTAI_LOGIN) {
+            EhWebLoginScreen(
                 onBack = safePopBack,
-                onOpenReader = { source, workId ->
+                onSuccess = safePopBack,
+                onCookieLoginClick = { navController.navigate(Routes.EHENTAI_COOKIE_LOGIN) },
+            )
+        }
+        composable(Routes.EHENTAI_COOKIE_LOGIN) {
+            EhCookieLoginScreen(
+                onBack = safePopBack,
+                onSuccess = {
+                    if (!navController.popBackStack(Routes.EHENTAI_LOGIN, inclusive = true)) safePopBack()
+                },
+            )
+        }
+        composable(
+            route = Routes.OFFLINE,
+            arguments = listOf(
+                navArgument("tab") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) { entry ->
+            OfflineLibraryScreen(
+                initialTab = entry.arguments?.getString("tab").orEmpty(),
+                onBack = safePopBack,
+                onOpenImageWork = { work -> openWork(work) },
+                onOpenImageReader = { key ->
+                    navController.navigate(Routes.downloadReader(key.source, key.workId))
+                },
+                onOpenNovelReader = { source, workId ->
                     navController.navigate(Routes.novelCacheReader(source, workId))
                 },
-                onOpenWork = { work -> openWork(work) },
+                onOpenNovelWork = { work -> openWork(work) },
             )
+        }
+        composable(
+            route = Routes.DOWNLOAD_READER,
+            arguments = listOf(
+                navArgument("source") { type = NavType.StringType },
+                navArgument("workId") { type = NavType.StringType },
+            ),
+        ) {
+            DownloadReaderScreen(onClose = safePopBack)
         }
         composable(
             route = Routes.NOVEL_CACHE_READER,
@@ -465,9 +512,9 @@ fun AppNavHost(
                         // 首页胶囊/引导里点的：同一页，但用户没开过抽屉，返回就回首页
                         navController.navigate(Routes.scopes(source))
                     },
-                    onNovelCacheOpen = {
+                    onOfflineOpen = {
                         backStackEntry.savedStateHandle[KEY_SHOULD_REOPEN_DRAWER] = true
-                        navController.navigate(Routes.NOVEL_CACHE)
+                        navController.navigate(Routes.offline())
                     },
                 )
             }
@@ -762,6 +809,7 @@ fun AppNavHost(
                 navArgument("count") { type = NavType.IntType; defaultValue = 0 },
                 navArgument("len") { type = NavType.IntType; defaultValue = 0 },
                 navArgument("manga") { type = NavType.BoolType; defaultValue = false },
+                navArgument("key") { type = NavType.StringType; defaultValue = "" },
             ),
         ) { entry ->
             // 路由参数重建 Work：详情 VM 拿它同步造打底 detail 秒进首帧，
@@ -785,15 +833,27 @@ fun AppNavHost(
                         ?: WorkSource.PIXIV,
                     kind = WorkKind.entries.firstOrNull { it.name == a.getString("kind") }
                         ?: WorkKind.ILLUST,
+                    sourceKey = a.getString("key").orEmpty(),
                 )
             }
+            val authorClickable = sourceOpen.authorPage(work)
+                .let { it != null && it !is SourceAuthorOpen.External }
             ProvideNavSharedScope(sharedScope, this) {
                 SourceWorkDetailScreen(
                     work = work,
                     onBack = safePopBack,
                     onHomeClick = safePopToHome,
                     onOpenAuthor = openAuthorOfWork,
+                    authorClickable = authorClickable,
                     onRelatedClick = openRelatedSourceWork,
+                    onOpenDownload = { work ->
+                        navController.navigate(
+                            Routes.downloadReader(work.source, work.key.workId),
+                        )
+                    },
+                    onOpenDownloads = {
+                        navController.navigate(Routes.offline("images"))
+                    },
                     onPoipikuWorkClick = { authorId, workId ->
                         navController.navigate(Routes.detail(authorId, workId))
                     },
@@ -802,7 +862,10 @@ fun AppNavHost(
                             Routes.search("#$tag", tag = tag, source = work.source),
                         )
                     },
-                    onLoginClick = { navController.navigate(Routes.PIXIV_LOGIN) },
+                    onLoginClick = {
+                        val route = sourceOpen.loginRoute(work.source)
+                        navController.navigate(route ?: Routes.LOGIN)
+                    },
                 )
             }
         }
@@ -827,4 +890,5 @@ private fun SourceLink.Work.toStubWork() = Work(
     r18 = false,
     source = source,
     kind = kind,
+    sourceKey = sourceKey,
 )

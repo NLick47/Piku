@@ -13,7 +13,7 @@ import okio.ForwardingSource
 import okio.buffer
 
 /**
- * 受管图片上游（poipiku 图床、pixiv 图床）在直连、中继、原生之间切换。
+ * 受管图片上游（各源图床）在直连、中继、原生之间切换。
  *
  * 决策只有 [ImageRouteController.route] 一处；结果只有 [ImageFetchContext] 一处归并：
  * 只要拿到过 HTTP 应答，最终就交给调用方一个应答，不会被后续换路的异常覆盖。
@@ -27,7 +27,7 @@ class ImageRelayInterceptor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val upstream = ImageUpstream.of(request.url.host) ?: return chain.proceed(request)
+        val upstream = ImageUpstream.of(request.url) ?: return chain.proceed(request)
         // 探测要的是直连的原始结论：原生兜底一插手，直连失败会被误报成"直连可用"
         val bypass = request.header(BYPASS_HEADER) != null
         val ctx = ImageFetchContext(upstream, runtime.monotonicNow())
@@ -132,6 +132,12 @@ class ImageRelayInterceptor(
                 // 取消不是中继的错，仍按直连把话接完；下游会在已取消的 call 上立刻收场
                 RelayOutcome.Cancelled ->
                     return measured(chain.proceed(request), upstream, relay = false)
+                RelayOutcome.Blocked -> {
+                    controller.markRelayBlocked(upstream)
+                    logDecision(upstream)
+                    rescueViaRelay(request, ctx)?.let { return it }
+                    return direct(chain, request, ctx, cause = null)
+                }
                 RelayOutcome.Unreachable -> {
                     controller.markRelayFailed(upstream)
                     logDecision(upstream)
@@ -150,10 +156,13 @@ class ImageRelayInterceptor(
             controller.markDirectFailed(upstream, isSniBlockedLike(e))
             logDecision(upstream)
             rescue(request, ctx)?.let { return it }
-            if (!hasRoomFor(ctx, ImageCallBudget.relayWorstMs)) throw ManagedBudgetExhausted(e)
+            if (!controller.canTryRelay(upstream) || !hasRoomFor(ctx, ImageCallBudget.relayWorstMs)) {
+                throw ManagedBudgetExhausted(e)
+            }
             val outcome = tryRelays(chain, request, upstream, relayHealth)
             if (outcome is RelayOutcome.Answered) return outcome.response
             if (outcome is RelayOutcome.Rejected) ctx.offer(outcome.response)
+            if (outcome is RelayOutcome.Blocked) controller.markRelayBlocked(upstream)
             rescueViaRelay(request, ctx)?.let { return it }
             throw e
         }
@@ -162,7 +171,7 @@ class ImageRelayInterceptor(
     private fun rescueViaRelay(request: Request, ctx: ImageFetchContext): Response? {
         val native = nativeTransport ?: return null
         if (!ctx.upstream.nativeCapable) return null
-        if (!controller.canTryRelayNative(ctx.upstream)) return null
+        if (!controller.canTryRelay(ctx.upstream) || !controller.canTryRelayNative(ctx.upstream)) return null
         val budget = ImageCallBudget.nativeBudgetMs(runtime.monotonicNow() - ctx.startedAt)
         return when (val outcome = native.fetchViaRelay(request, budget)) {
             is NativeOutcome.Ok -> {
@@ -245,6 +254,8 @@ class ImageRelayInterceptor(
 
         data class Rejected(val response: Response) : RelayOutcome
 
+        object Blocked : RelayOutcome
+
         object Unreachable : RelayOutcome
 
         object Cancelled : RelayOutcome
@@ -257,6 +268,7 @@ class ImageRelayInterceptor(
         relayHealth: RelayHealth,
     ): RelayOutcome {
         var rejected: Response? = null
+        var blocked = false
         for (host in relayHealth.candidates()) {
             val resp = try {
                 chain.proceed(rewrite(request, host, upstream))
@@ -275,19 +287,35 @@ class ImageRelayInterceptor(
                 relayHealth.onSuccess(host)
                 return RelayOutcome.Answered(measured(resp, upstream, relay = true))
             }
+            if (resp.isEdgeBlocked()) {
+                resp.close()
+                relayHealth.onFailure(host)
+                blocked = true
+                diagnostics.warn("relay blocked host=$host status=${resp.code}")
+                continue
+            }
             rejected?.close()
             rejected = resp
         }
-        return rejected?.let { RelayOutcome.Rejected(it) } ?: RelayOutcome.Unreachable
+        return rejected?.let { RelayOutcome.Rejected(it) }
+            ?: if (blocked) RelayOutcome.Blocked else RelayOutcome.Unreachable
+    }
+
+    private fun Response.isEdgeBlocked(): Boolean {
+        if (code != 403 && code != 429) return false
+        if (!header("server").equals("cloudflare", ignoreCase = true)) return false
+        val type = body?.contentType()?.toString()?.lowercase().orEmpty()
+        return type.startsWith("text/html") || type.startsWith("application/xml")
     }
 
     private fun rewrite(request: Request, relayHost: String, upstream: ImageUpstream): Request =
         request.newBuilder()
             .url(
-                request.url.newBuilder()
-                    .host(relayHost)
-                    .encodedPath(upstream.relayPath(request.url.encodedPath))
-                    .build(),
+                request.url.newBuilder().apply {
+                    host(relayHost)
+                    upstream.relayPort?.let(::port)
+                    encodedPath(upstream.relayPath(request.url))
+                }.build(),
             )
             .build()
 

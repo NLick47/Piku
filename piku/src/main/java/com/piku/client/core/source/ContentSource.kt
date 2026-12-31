@@ -7,6 +7,7 @@ import com.piku.client.core.model.NovelChapter
 import com.piku.client.core.model.Work
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.model.WorkStats
+import kotlinx.coroutines.flow.Flow
 
 interface ContentSource {
 
@@ -75,6 +76,19 @@ interface ContentSource {
     /** 声明 [SourceAuthorOpen.NativeDetail] / [SourceAuthorOpen.NativeProfile] 时，外壳按它挑作者页组件 */
     val authorPageStyle: AuthorPageStyle get() = AuthorPageStyle.Works
 
+    val lazyPages: SourceLazyPages? get() = null
+
+    /** 是否支持整部图文作品离线下载；需要源能从作品解析出逐页图片地址 */
+    val supportsImageDownload: Boolean get() = false
+
+    /** 源提供的整部作品归档/压缩包导出能力；null = 不支持 */
+    val archiveExport: SourceArchiveExport? get() = null
+
+    /** 该源收藏是否参与 WebDAV 同步（元数据与内容备份）；false = 仅保存在本机 */
+    val webDavFavoriteSync: Boolean get() = true
+
+    val contentInvalidation: Flow<Unit>? get() = null
+
     /** 应用内看图的作品页列表；只有声明 [SourceWorkOpen.InAppViewer] 的源会被调到 */
     suspend fun workPages(work: Work): Result<List<SourceWorkPage>>
 
@@ -137,6 +151,13 @@ data class SourceWorkPage(
     val width: Int = 0,
     val height: Int = 0,
 )
+
+interface SourceLazyPages {
+
+    suspend fun pageTable(work: Work): Result<List<SourceWorkPage>>
+
+    suspend fun resolvePage(work: Work, index: Int, force: Boolean = false): Result<SourceWorkPage>
+}
 
 sealed interface SourceWorkOpen {
     /**

@@ -21,19 +21,24 @@ test("pages.dev hostname gets 403", async () => {
   assert.equal(await res.text(), "Access Denied");
 });
 
-test("catalog constants stay aligned between the two implementations", () => {
+test("catalog and ehimg constants stay aligned between the two implementations", () => {
   const constants = (src) => {
     const block = src.match(/const CATALOG_UPSTREAMS = \[([\s\S]*?)\];/)?.[1] ?? "";
+    const exact = src.match(/const EH_IMG_EXACT_HOSTS = new Set\(\[([^\]]*)\]\)/)?.[1] ?? "";
+    const suffixes = src.match(/const EH_IMG_HOST_SUFFIXES = \[([^\]]*)\]/)?.[1] ?? "";
     return {
       path: src.match(/const CATALOG_PATH = "([^"]+)"/)?.[1],
       ttl: src.match(/const CATALOG_TTL = (\d+)/)?.[1],
       cacheKey: src.match(/const CATALOG_CACHE_KEY = "([^"]+)"/)?.[1],
       upstreams: [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]),
+      ehPrefix: src.match(/const EH_IMG_PREFIX = "([^"]+)"/)?.[1],
+      ehExact: [...exact.matchAll(/"([^"]+)"/g)].map((m) => m[1]),
+      ehSuffixes: [...suffixes.matchAll(/"([^"]+)"/g)].map((m) => m[1]),
     };
   };
 
   const worker = constants(workerSrc);
   const pages = constants(pagesSrc);
   assert.ok(worker.path, "worker 版缺少 CATALOG_PATH");
-  assert.deepEqual(pages, worker, "两版目录常量不一致（脚本约定：改任一处记得对齐）");
+  assert.deepEqual(pages, worker, "两版常量不一致（脚本约定：改任一处记得对齐）");
 });

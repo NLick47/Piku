@@ -1,5 +1,6 @@
 package com.piku.client.core.ui.sheets
 
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.source.poipiku.ui.home.UpdateCheckState
 
 import androidx.compose.animation.animateColorAsState
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.NetworkCheck
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -159,8 +159,8 @@ private fun AboutUpdateButton(
     ) {
         when (state) {
             UpdateCheckState.Checking -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
+                PikuLoadingIndicator(
+                    size = 16.dp,
                     color = Color.White,
                     strokeWidth = 2.dp,
                 )

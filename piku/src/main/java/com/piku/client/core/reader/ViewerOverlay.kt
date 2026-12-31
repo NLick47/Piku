@@ -28,6 +28,8 @@ fun ViewerOverlay(
     hintSeen: (Boolean) -> Boolean = { true },
     markHintSeen: (Boolean) -> Unit = {},
     onReplayHints: () -> Unit = {},
+    onImageError: (Int, String) -> Unit = { _, _ -> },
+    onImageLoaded: (Int, String) -> Unit = { _, _ -> },
 ) {
     if (page == null || images.isEmpty()) return
     MangaReader(
@@ -50,5 +52,7 @@ fun ViewerOverlay(
         hintSeen = hintSeen,
         markHintSeen = markHintSeen,
         onReplayHints = onReplayHints,
+        onImageError = onImageError,
+        onImageLoaded = onImageLoaded,
     )
 }

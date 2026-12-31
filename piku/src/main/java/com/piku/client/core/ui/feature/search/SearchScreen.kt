@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHost
@@ -61,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piku.client.core.ui.common.PikuLoadingIndicator
 import com.piku.client.R
 import com.piku.client.core.model.FollowUser
 import com.piku.client.core.model.WorkSource
@@ -520,8 +520,8 @@ private fun SearchTopBar(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (translateBusy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(11.dp),
+                        PikuLoadingIndicator(
+                            size = 11.dp,
                             strokeWidth = 1.4.dp,
                             color = chipTint,
                         )
