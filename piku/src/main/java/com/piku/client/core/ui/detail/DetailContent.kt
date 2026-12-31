@@ -873,7 +873,11 @@ internal fun ImagePager(
                         contentScale = ContentScale.Fit,
                     )
                 } else {
-                    Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .imageTone(PikuColors.contentImageTone),
+                    ) {
                         // 垫底：首页吃来源缩略图，其余页吃本页已上屏的档位
                         // 换档期间旧图一直在，新档就绪后盖住它，图区全程不露底
                         val underlay = (if (page == 0) underlayUrl else null) ?: shownUrls[page]
@@ -881,9 +885,7 @@ internal fun ImagePager(
                             AsyncImage(
                                 model = underlay,
                                 contentDescription = null,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .imageTone(PikuColors.contentImageTone),
+                                modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Fit,
                                 onSuccess = { state ->
                                     // 打底图与首图是同一张（见 detailUnderlayUrl），宽高比先量出来，
@@ -923,8 +925,7 @@ internal fun ImagePager(
                                     .combinedClickable(
                                         onClick = { onImageClick(page) },
                                         onLongClick = { onImageLongPress(page) },
-                                    )
-                                    .imageTone(PikuColors.contentImageTone),
+                                    ),
                                 contentScale = ContentScale.Fit,
                                 loadingColor = PikuColors.accent,
                                 loadingSize = 22.dp,

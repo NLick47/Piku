@@ -1,6 +1,7 @@
 package com.piku.client.source.pixiv.data.repository
 
 import android.util.Log
+import com.piku.client.core.data.ThumbnailUrls
 import com.piku.client.core.network.http.apiCall
 import com.piku.client.source.pixiv.data.auth.PixivAuthEndpoints
 import com.piku.client.source.pixiv.data.auth.PixivAuthRepository
@@ -1006,42 +1007,6 @@ internal fun PixivAppIllustFull.toSourceWorkText(): SourceWorkText = SourceWorkT
     ),
 )
 
-private val WEB_CROPPED_THUMB_SUFFIX = Regex("_(square|custom)1200\\.jpg$")
-
-private val WEB_SQUARE_THUMB_SUFFIX = Regex("_square1200\\.jpg$")
-
-/**
- * 速度档缩略图：网页接口给的是 250 方裁小图。img-master 路径改写成详情首图同款
- * `c/540x540_70/` + master1200 文件（实测 200）——更清晰一档，且与详情首图同名同文件，
- * 详情页低清垫底（fileKey 比对）与共享转场得以命中；custom-thumb 路径实测不吃 540 前缀
- * （404），保持接口原样。HD 档的升级见 [pixivProportionalThumb]。
- */
-internal fun pixivSpeedTierThumb(url: String): String {
-    if (!url.startsWith("https://i.pximg.net/c/")) return url
-    if (!url.contains("/img-master/") || !WEB_SQUARE_THUMB_SUFFIX.containsMatchIn(url)) return url
-    val path = url.removePrefix("https://i.pximg.net/c/").substringAfter('/')
-    return "https://i.pximg.net/c/540x540_70/" + WEB_SQUARE_THUMB_SUFFIX.replace(path, "_master1200.jpg")
-}
-
-internal fun pixivProportionalThumb(url: String): String {
-    if (!url.startsWith("https://i.pximg.net/c/")) return url
-    if (!WEB_CROPPED_THUMB_SUFFIX.containsMatchIn(url)) return url
-    val path = url.removePrefix("https://i.pximg.net/c/").substringAfter('/')
-    return if (path.startsWith("custom-thumb/")) {
-        "https://i.pximg.net/c/540x540_70/$path"
-    } else {
-        "https://i.pximg.net/" + WEB_CROPPED_THUMB_SUFFIX.replace(path, "_master1200.jpg")
-    }
-}
-
-internal fun pixivRelatedThumb(url: String): String {
-    if (!url.startsWith("https://i.pximg.net/c/")) return url
-    if (!url.contains("/img-master/") || !url.endsWith("_master1200.jpg")) return url
-    val path = url.removePrefix("https://i.pximg.net/c/").substringAfter('/')
-    return "https://i.pximg.net/c/250x250_80_a2/" +
-        path.removeSuffix("_master1200.jpg") + "_square1200.jpg"
-}
-
 internal fun PixivSearchItem.toWork(hdThumb: Boolean): Work? {
     val illustId = id.toLongOrNull() ?: return null
     if (illustId <= 0 || url.isBlank()) return null
@@ -1054,7 +1019,7 @@ internal fun PixivSearchItem.toWork(hdThumb: Boolean): Work? {
         categoryName = "",
         title = title,
         // 速度优先按线路取小图（见 searchWorks 的档位决策），够快才换未裁切 master1200
-        thumbnailUrl = if (hdThumb) pixivProportionalThumb(url) else pixivSpeedTierThumb(url),
+        thumbnailUrl = if (hdThumb) ThumbnailUrls.pixivProportionalThumb(url) else ThumbnailUrls.pixivSpeedTierThumb(url),
         thumbWidth = width,
         thumbHeight = height,
         imageCount = pageCount,
@@ -1108,7 +1073,7 @@ internal fun PixivAppIllust.toWork(hdThumb: Boolean = true): Work? {
         categoryCd = -1,
         categoryName = "",
         title = title,
-        thumbnailUrl = if (hdThumb) thumb else pixivRelatedThumb(thumb),
+        thumbnailUrl = if (hdThumb) thumb else ThumbnailUrls.pixivRelatedThumb(thumb),
         thumbWidth = width,
         thumbHeight = height,
         imageCount = pageCount,
@@ -1372,25 +1337,11 @@ internal fun PixivTrendTag.toTrendingTag(): SourceTrendingTag? {
 internal fun tagThumbnails(illusts: List<PixivAppIllust>): Map<String, String> {
     val thumbs = LinkedHashMap<String, String>()
     for (illust in illusts) {
-        val thumb = pixivTagThumb(illust.imageUrls.squareMedium, illust.imageUrls.medium)
+        val thumb = ThumbnailUrls.pixivTagThumb(illust.imageUrls.squareMedium, illust.imageUrls.medium)
         if (thumb.isBlank()) continue
         for (tag in illust.tags) {
             if (tag.name.isNotBlank()) thumbs.putIfAbsent(tag.name, thumb)
         }
     }
     return thumbs
-}
-
-private const val SQUARE_THUMB_170 = "https://i.pximg.net/c/170x170_90_a2/"
-private const val SQUARE_THUMB_540 = "https://i.pximg.net/c/540x540_70/"
-
-/**
- * 标签卡缩略图档位：接口给的 square_medium 是 170 方裁，卡片槽位 ~500px 会糊——
- * 前缀改写成 540 方裁（同文件 _square1200，实测 200，pixiv 给 pixpedia 标签图即此形态）。
- * 形态不认识退 medium（540 档，比例图由卡片方裁），再退原样——宁可糊不可裂。
- */
-internal fun pixivTagThumb(square: String, medium: String): String = when {
-    square.startsWith(SQUARE_THUMB_170) -> SQUARE_THUMB_540 + square.removePrefix(SQUARE_THUMB_170)
-    medium.isNotBlank() -> medium
-    else -> square
 }

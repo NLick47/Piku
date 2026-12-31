@@ -85,7 +85,8 @@ import com.piku.client.core.ui.common.labelRes
 import com.piku.client.core.ui.common.TextWorkBlurb
 import com.piku.client.core.ui.common.TextWorkCard
 import com.piku.client.core.ui.common.WorkCard
-import com.piku.client.core.ui.common.seamlessThumbUrl
+import com.piku.client.core.data.ThumbnailTier
+import com.piku.client.core.data.ThumbnailUrls
 import com.piku.client.source.pixiv.ui.novel.NovelWorkCard
 import com.piku.client.core.ui.shell.ProportionalWorkCard
 import com.piku.client.core.ui.theme.PikuColors
@@ -668,7 +669,7 @@ private fun SeamlessWorkGrid(
         val firstThumb = works.firstOrNull { it.thumbnailUrl.isNotBlank() }?.thumbnailUrl
         Log.d(
             "PikuDiag",
-            "seamlessGrid works=${works.size} thumb=${firstThumb?.let(::seamlessThumbUrl)}",
+            "seamlessGrid works=${works.size} thumb=${firstThumb?.let { ThumbnailUrls.forTier(it, ThumbnailTier.SEAMLESS) }}",
         )
     }
     LaunchedEffect(gridState) {
@@ -750,7 +751,7 @@ private fun SeamlessThumbCard(
             }
         } else {
             AsyncImage(
-                model = seamlessThumbUrl(work.thumbnailUrl),
+                model = ThumbnailUrls.forTier(work.thumbnailUrl, ThumbnailTier.SEAMLESS),
                 contentDescription = work.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

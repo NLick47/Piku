@@ -49,7 +49,8 @@ import com.piku.client.core.model.Work
 import com.piku.client.core.model.WorkDetail
 import com.piku.client.core.model.WorkSource
 import com.piku.client.core.model.WorkStats
-import com.piku.client.core.ui.common.feedThumbUrl
+import com.piku.client.core.data.ThumbnailTier
+import com.piku.client.core.data.ThumbnailUrls
 import com.piku.client.core.ui.common.formatCount
 import com.piku.client.core.ui.detail.HeadlineTranslateChip
 import com.piku.client.app.navigation.sharedWorkBounds
@@ -111,7 +112,7 @@ internal fun NovelDetailContent(
         Spacer(Modifier.height(topInset))
         if (work.thumbnailUrl.isNotBlank()) {
             AsyncImage(
-                model = feedThumbUrl(work.thumbnailUrl),
+                model = ThumbnailUrls.forTier(work.thumbnailUrl, ThumbnailTier.SQUARE),
                 contentDescription = detail.title,
                 modifier = Modifier
                     .sharedWorkBounds(sharedKey)

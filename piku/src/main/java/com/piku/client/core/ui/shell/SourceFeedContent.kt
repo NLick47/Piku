@@ -107,7 +107,8 @@ import com.piku.client.core.ui.common.MenuPopupItem
 import com.piku.client.core.ui.common.RankMedal
 import com.piku.client.core.ui.common.TextWorkBlurb
 import com.piku.client.core.ui.common.TextWorkCard
-import com.piku.client.core.ui.common.heroFeedThumbUrl
+import com.piku.client.core.data.ThumbnailTier
+import com.piku.client.core.data.ThumbnailUrls
 import com.piku.client.core.ui.common.WorkCard
 import com.piku.client.core.ui.common.WorkImageCountBadge
 import com.piku.client.core.ui.shell.BackToTopFab
@@ -1013,7 +1014,7 @@ private fun RankingSpotlight(
                 .fillMaxWidth()
                 .height(heroHeight),
         ) {
-            val heroUrl = heroFeedThumbUrl(work.thumbnailUrl)
+            val heroUrl = ThumbnailUrls.forTier(work.thumbnailUrl, ThumbnailTier.HERO)
             val heroContext = LocalContext.current
             val heroRequest = remember(heroUrl, heroContext) {
                 ImageRequest.Builder(heroContext)

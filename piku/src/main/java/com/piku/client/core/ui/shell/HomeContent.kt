@@ -87,7 +87,8 @@ import com.piku.client.core.model.WorkKey
 import com.piku.client.core.model.key
 import com.piku.client.core.ui.common.LoaderDots
 import com.piku.client.core.ui.common.WorkCard
-import com.piku.client.core.ui.common.feedThumbUrl
+import com.piku.client.core.data.ThumbnailTier
+import com.piku.client.core.data.ThumbnailUrls
 import com.piku.client.core.ui.theme.AccentDark
 import com.piku.client.core.ui.theme.FollowDark
 import com.piku.client.core.ui.theme.FollowLight
@@ -578,7 +579,7 @@ internal fun ThumbnailPrefetchEffect(
                     .drop(lastWork + 1)
                     .take(PREFETCH_IMAGE_COUNT)
                     .forEach { work ->
-                        val url = feedThumbUrl(work.thumbnailUrl)
+                        val url = ThumbnailUrls.forTier(work.thumbnailUrl, ThumbnailTier.SQUARE)
                         if (url.isBlank()) return@forEach
                         if (memoryCache?.get(MemoryCache.Key(url)) != null) return@forEach
                         if (!inFlight.add(url)) return@forEach

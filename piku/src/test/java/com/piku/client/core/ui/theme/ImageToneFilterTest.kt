@@ -1,6 +1,7 @@
 package com.piku.client.core.ui.theme
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -70,5 +71,13 @@ class ImageToneFilterTest {
     fun thumbnailToneSuppressesMoreHighlightsThanContentTone() {
         assertTrue(ThumbnailImageTone.ceiling < ContentImageTone.ceiling)
         assertTrue(ThumbnailImageTone.knee < ContentImageTone.knee)
+    }
+
+    @Test
+    fun runtimeShaderOnlyAllowedForContentOnModernNonLowRamDevices() {
+        assertTrue(shouldUseRuntimeShader(ContentImageTone, sdkInt = 33, lowRam = false))
+        assertFalse(shouldUseRuntimeShader(ContentImageTone, sdkInt = 33, lowRam = true))
+        assertFalse(shouldUseRuntimeShader(ContentImageTone, sdkInt = 32, lowRam = false))
+        assertFalse(shouldUseRuntimeShader(ThumbnailImageTone, sdkInt = 33, lowRam = false))
     }
 }

@@ -77,6 +77,8 @@ import com.piku.client.core.ui.theme.RankBronzeBorder
 import com.piku.client.core.ui.theme.RankGold
 import com.piku.client.core.ui.theme.RankGoldBorder
 import com.piku.client.core.ui.theme.RankGoldInk
+import com.piku.client.core.data.ThumbnailTier
+import com.piku.client.core.data.ThumbnailUrls
 import com.piku.client.core.ui.theme.RankRingOutline
 import com.piku.client.core.ui.theme.RankSilver
 import com.piku.client.core.ui.theme.RankSilverBorder
@@ -88,38 +90,6 @@ import com.piku.client.app.navigation.sharedWorkBounds
 import com.piku.client.app.navigation.workSharedKey
 import com.piku.client.core.ui.theme.WorkCardPlaceholderDark
 import kotlinx.coroutines.delay
-
-internal fun feedThumbUrl(url: String): String =
-    if ("_640.jpg" in url) url.replace("_640.jpg", "_360.jpg") else url
-
-internal fun seamlessThumbUrl(url: String): String {
-    val downgraded = feedThumbUrl(url)
-    if (!downgraded.startsWith("https://i.pximg.net/")) return downgraded
-    val raw = downgraded.removePrefix("https://i.pximg.net/")
-    val path = if (raw.startsWith("c/")) raw.removePrefix("c/").substringAfter('/') else raw
-    val square = when {
-        path.startsWith("img-master/") && path.endsWith("_master1200.jpg") ->
-            path.removeSuffix("_master1200.jpg") + "_square1200.jpg"
-        path.startsWith("img-master/") && path.endsWith("_square1200.jpg") -> path
-        path.startsWith("custom-thumb/") && path.endsWith("_master1200.jpg") ->
-            path.removeSuffix("_master1200.jpg") + "_custom1200.jpg"
-        path.startsWith("custom-thumb/") && path.endsWith("_custom1200.jpg") -> path
-        else -> return downgraded
-    }
-    return "https://i.pximg.net/c/360x360_70/$square"
-}
-
-/**
- * 通栏大卡位（榜单 rank 1）的图档：榜单接口给的是 `c/480x960` 裁切档，铺满通栏会糊一档，
- * 换成同文件的 master1200——详情页首图同款，共享转场直接命中缓存，且通栏只有 rank 1
- * 一张卡承担大图开销。
- */
-internal fun heroFeedThumbUrl(url: String): String =
-    if (url.startsWith("https://i.pximg.net/c/") && url.contains("/img-master/")) {
-        "https://i.pximg.net/" + url.removePrefix("https://i.pximg.net/c/").substringAfter('/')
-    } else {
-        url
-    }
 
 /**
  * 卡片上的阅读进度条。[fraction] 为 0~1 的完成比例，[label] 形如 "42%" 或 "5/12"。
@@ -258,7 +228,7 @@ fun WorkCard(
                 },
             ),
     ) {
-        val thumbUrl = feedThumbUrl(work.thumbnailUrl)
+        val thumbUrl = ThumbnailUrls.forTier(work.thumbnailUrl, ThumbnailTier.SQUARE)
         val thumbContext = LocalContext.current
         val thumbRequest = remember(thumbUrl, thumbContext) {
             if (thumbUrl.isBlank()) {

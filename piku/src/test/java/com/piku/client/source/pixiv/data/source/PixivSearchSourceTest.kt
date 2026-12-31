@@ -45,9 +45,8 @@ import com.piku.client.source.pixiv.data.remote.PixivTrendTagsResponse
 import com.piku.client.source.pixiv.data.remote.PixivUserDetailResponse
 import com.piku.client.source.pixiv.data.remote.PixivUserPreview
 import com.piku.client.source.pixiv.data.remote.PixivUserPreviewsResponse
+import com.piku.client.core.data.ThumbnailUrls
 import com.piku.client.source.pixiv.data.repository.PixivRepository
-import com.piku.client.source.pixiv.data.repository.pixivProportionalThumb
-import com.piku.client.source.pixiv.data.repository.pixivTagThumb
 import com.piku.client.source.pixiv.data.repository.tagThumbnails
 import com.piku.client.source.pixiv.data.repository.toFollowUser
 import com.piku.client.source.pixiv.data.repository.toTrendingTag
@@ -878,17 +877,19 @@ class PixivSearchSourceTest {
         // 无 /c/ 裁剪前缀：原样
         assertEquals(
             "https://i.pximg.net/img-master/img/a/1_p0_master1200.jpg",
-            pixivProportionalThumb("https://i.pximg.net/img-master/img/a/1_p0_master1200.jpg"),
+            ThumbnailUrls.pixivProportionalThumb("https://i.pximg.net/img-master/img/a/1_p0_master1200.jpg"),
         )
         // 有裁剪前缀但后缀不认识：原样（宁可图方不可图裂）
         assertEquals(
             "https://i.pximg.net/c/250x250_80_a2/img-master/img/a/1_p0.jpg",
-            pixivProportionalThumb("https://i.pximg.net/c/250x250_80_a2/img-master/img/a/1_p0.jpg"),
+            ThumbnailUrls.pixivProportionalThumb("https://i.pximg.net/c/250x250_80_a2/img-master/img/a/1_p0.jpg"),
         )
         // custom1200（新作品 custom-thumb 形态）走 custom 文件名，不存在 master1200 文件
         assertEquals(
             "https://i.pximg.net/c/540x540_70/custom-thumb/img/a/2_p0_custom1200.jpg",
-            pixivProportionalThumb("https://i.pximg.net/c/250x250_80_a2/custom-thumb/img/a/2_p0_custom1200.jpg"),
+            ThumbnailUrls.pixivProportionalThumb(
+                "https://i.pximg.net/c/250x250_80_a2/custom-thumb/img/a/2_p0_custom1200.jpg",
+            ),
         )
     }
 
@@ -1068,12 +1069,15 @@ class PixivSearchSourceTest {
     /** 档位映射：170 方裁升 540 方裁（同文件）；形态不认识退 medium；medium 也空才退原样 */
     @Test
     fun tagThumbTierUpgradesAndFallsBack() {
-        assertEquals(square540("1"), pixivTagThumb(square170("1"), master540("1")))
+        assertEquals(square540("1"), ThumbnailUrls.pixivTagThumb(square170("1"), master540("1")))
         assertEquals(
             "m.jpg",
-            pixivTagThumb("https://i.pximg.net/c/250x250_80_a2/img-master/img/a/1_p0_square1200.jpg", "m.jpg"),
+            ThumbnailUrls.pixivTagThumb(
+                "https://i.pximg.net/c/250x250_80_a2/img-master/img/a/1_p0_square1200.jpg",
+                "m.jpg",
+            ),
         )
-        assertEquals("s.jpg", pixivTagThumb("s.jpg", ""))
+        assertEquals("s.jpg", ThumbnailUrls.pixivTagThumb("s.jpg", ""))
     }
 
     /** wire 形态：popular-preview 响应 illusts[].tags 建映射，端到端钉住字段名与 540 改写 */

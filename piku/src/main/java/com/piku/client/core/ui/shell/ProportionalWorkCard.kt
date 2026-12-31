@@ -40,7 +40,8 @@ import com.piku.client.core.model.Work
 import com.piku.client.core.ui.common.FavoriteHeartBurst
 import com.piku.client.core.ui.common.WorkAiBadge
 import com.piku.client.core.ui.common.WorkImageCountBadge
-import com.piku.client.core.ui.common.feedThumbUrl
+import com.piku.client.core.data.ThumbnailTier
+import com.piku.client.core.data.ThumbnailUrls
 import com.piku.client.app.navigation.sharedWorkBounds
 import com.piku.client.app.navigation.workSharedKey
 import com.piku.client.core.ui.theme.PikuColors
@@ -105,7 +106,7 @@ internal fun ProportionalWorkCard(
     ) {
         Box(Modifier.fillMaxWidth()) {
             AsyncImage(
-                model = feedThumbUrl(work.thumbnailUrl),
+                model = ThumbnailUrls.forTier(work.thumbnailUrl, ThumbnailTier.PROPORTIONAL),
                 contentDescription = work.title,
                 modifier = Modifier
                     .sharedWorkBounds(workSharedKey(work.authorId, work.id))

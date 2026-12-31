@@ -1,5 +1,6 @@
 package com.piku.client.core.ui.theme
 
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.RuntimeShader
@@ -23,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap
 data class ImageTone(
     val knee: Float,
     val ceiling: Float,
+    val runtimeShader: Boolean,
 ) {
     internal fun rollLuminance(luma: Float): Float {
         val value = luma.coerceIn(0f, 1f)
@@ -38,9 +40,17 @@ data class ImageTone(
     }
 }
 
-internal val ThumbnailImageTone = ImageTone(knee = 180f / 255f, ceiling = 217.5f / 255f)
+internal val ThumbnailImageTone = ImageTone(
+    knee = 180f / 255f,
+    ceiling = 217.5f / 255f,
+    runtimeShader = false,
+)
 
-internal val ContentImageTone = ImageTone(knee = 205f / 255f, ceiling = 230f / 255f)
+internal val ContentImageTone = ImageTone(
+    knee = 205f / 255f,
+    ceiling = 230f / 255f,
+    runtimeShader = true,
+)
 
 internal fun tameToneMatrixValues(gain: Float): FloatArray = floatArrayOf(
     gain, 0f, 0f, 0f, 0f,
@@ -74,15 +84,28 @@ internal fun Modifier.imageTone(tone: ImageTone?): Modifier {
     }
 }
 
+internal fun shouldUseRuntimeShader(tone: ImageTone, sdkInt: Int, lowRam: Boolean): Boolean =
+    tone.runtimeShader && !lowRam && sdkInt >= Build.VERSION_CODES.TIRAMISU
+
 private fun createToneRenderer(tone: ImageTone, context: Context): ToneRenderer {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val effect = runCatching { createRuntimeToneEffect(tone, context) }
-            .onFailure { Log.w("ImageTone", "RuntimeShader failed, falling back to linear", it) }
-            .getOrNull()
-        if (effect != null) return ToneRenderer(effect, null)
-    }
+    val isLowRam = (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+        ?.isLowRamDevice == true
+    val effect = runCatching { createRuntimeToneEffectIfAllowed(tone, context, isLowRam) }
+        .onFailure { Log.w("ImageTone", "RuntimeShader failed, falling back to linear", it) }
+        .getOrNull()
+    if (effect != null) return ToneRenderer(effect, null)
     val fallback = ColorFilter.colorMatrix(ColorMatrix(tameToneMatrixValues(tone.ceiling)))
     return ToneRenderer(null, fallback)
+}
+
+private fun createRuntimeToneEffectIfAllowed(
+    tone: ImageTone,
+    context: Context,
+    lowRam: Boolean,
+): RenderEffect? {
+    if (!shouldUseRuntimeShader(tone, Build.VERSION.SDK_INT, lowRam)) return null
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+    return createRuntimeToneEffect(tone, context)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)

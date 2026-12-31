@@ -35,7 +35,7 @@ private const val PREFETCH_DISK_BEHIND = 1
 /**
  * 点击作品卡片时预热详情页首图。
  *
- * 列表卡片渲染的是同一张图的 _360（ui.common.feedThumbUrl），详情页首图是 _640：
+ * 列表卡片渲染的是同一张图的 _360（ThumbnailUrls.feedThumbUrl），详情页首图是 _640：
  * URL 不同，Coil 缓存互不相通——不预热的话首图一定要重新下一次。点按瞬间按 _640
  * 预热，正好与详情页 HTML / append 请求并行，等内容画出来时图差不多也到了。
  *

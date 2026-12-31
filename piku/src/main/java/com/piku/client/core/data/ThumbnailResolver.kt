@@ -42,7 +42,7 @@ class ThumbnailResolver @Inject constructor(
      */
     fun rememberThumb(work: Work, url: String): String {
         val key = workKey(work)
-        val thumb = thumbUrl(url)
+        val thumb = ThumbnailUrls.feedThumbUrl(url)
         thumbCache[key] = thumb
         persistThumb(key, thumb)
         _thumbUpdated.tryEmit(work.copy(thumbnailUrl = thumb))
@@ -123,10 +123,7 @@ class ThumbnailResolver @Inject constructor(
          * 一遍，图区就只能垫着 _360 等首图到货，也就是"先糊、几秒后才清晰"。
          */
         fun detailPrefetchUrl(thumbnailUrl: String): String? =
-            thumbnailUrl.takeIf { !needsThumbnailBackfill(it) }?.let(::detailTierUrl)
-
-        private fun detailTierUrl(url: String): String =
-            url.replace("_360.jpg", "_640.jpg")
+            thumbnailUrl.takeIf { !needsThumbnailBackfill(it) }?.let(ThumbnailUrls::detailTierUrl)
 
         /**
          * 详情页首图的低清打底 URL（列表卡片刚渲染过的那一张）；null = 不打底。
@@ -143,29 +140,9 @@ class ThumbnailResolver @Inject constructor(
         fun detailUnderlayUrl(sourceThumbnailUrl: String, firstImageUrl: String?): String? {
             if (needsThumbnailBackfill(sourceThumbnailUrl)) return null
             if (firstImageUrl.isNullOrBlank()) return null
-            val thumb = thumbUrl(sourceThumbnailUrl)
-            return thumb.takeIf { fileKey(it) == fileKey(firstImageUrl) }
+            val thumb = ThumbnailUrls.feedThumbUrl(sourceThumbnailUrl)
+            return thumb.takeIf { ThumbnailUrls.fileKey(it) == ThumbnailUrls.fileKey(firstImageUrl) }
         }
-
-        private fun thumbUrl(url: String): String =
-            url.replace("_640.jpg", "_360.jpg")
-
-        /** 同一张图的归一化指纹：忽略档位前缀、裁切目录与档位后缀，只留底层文件 */
-        private fun fileKey(url: String): String =
-            PIXIV_CROPPED_FILE.replace(
-                PIXIV_SIZE_PREFIX.replace(thumbUrl(url), "https://i.pximg.net/")
-                    .replace("://i.pximg.net/custom-thumb/", "://i.pximg.net/img-master/"),
-                "_master1200.jpg",
-            )
-
-        /**
-         * pixiv 的档位前缀：`c/540x540_70/`、`c/600x1200_90_webp/`、`c/480x960/` …——
-         * 同一张图的裁切/编码变体，前缀整段归一。少认一种（比如带 `_webp` 的那种）就会把
-         * 列表卡和详情首图判成两张图，进详情页时底下没有垫底，闪一下白。
-         */
-        private val PIXIV_SIZE_PREFIX = Regex("^https://i\\.pximg\\.net/c/[^/]+/")
-
-        private val PIXIV_CROPPED_FILE = Regex("_(square|custom)1200\\.jpg$")
 
         /**
          * 详情页解析到真实图后，列表缩略图该回填成哪个 URL；null = 不回填。
