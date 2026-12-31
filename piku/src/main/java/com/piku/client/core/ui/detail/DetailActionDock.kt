@@ -28,11 +28,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
@@ -68,10 +68,10 @@ import com.piku.client.core.ui.theme.GlassBarBgDark
 import com.piku.client.core.ui.theme.GlassBarBgLight
 import com.piku.client.core.ui.theme.GuideHintBgDark
 import com.piku.client.core.ui.theme.GuideHintBgLight
-import com.piku.client.core.ui.theme.HeartDark
-import com.piku.client.core.ui.theme.HeartLight
-import com.piku.client.core.ui.theme.HeartTintDark
-import com.piku.client.core.ui.theme.HeartTintLight
+import com.piku.client.core.ui.theme.StarDark
+import com.piku.client.core.ui.theme.StarLight
+import com.piku.client.core.ui.theme.StarTintDark
+import com.piku.client.core.ui.theme.StarTintLight
 import com.piku.client.core.ui.theme.PikuColors
 import com.piku.client.core.ui.theme.ShadowAmbient
 import com.piku.client.core.ui.theme.ShadowSpot
@@ -150,10 +150,10 @@ internal fun DetailActionDock(
                     onClick = onArchive,
                 )
             }
-            val activeTint = if (dark) HeartTintDark else HeartTintLight
-            val activeContentTint = if (dark) HeartDark else HeartLight
+            val activeTint = if (dark) StarTintDark else StarTintLight
+            val activeContentTint = if (dark) StarDark else StarLight
             DockIconButton(
-                icon = if (favorited) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                icon = if (favorited) Icons.Filled.Star else Icons.Outlined.StarBorder,
                 contentDescription = stringResource(R.string.detail_favorite),
                 active = favorited,
                 activeTint = activeTint,
@@ -492,9 +492,9 @@ private fun DockGuideHint(
             )
         }
         DockGuideItem(
-            icon = Icons.Filled.Favorite,
+            icon = Icons.Filled.Star,
             label = stringResource(R.string.detail_favorite),
-            tint = if (dark) HeartDark else HeartLight,
+            tint = if (dark) StarDark else StarLight,
         )
     }
 }
