@@ -11,9 +11,6 @@ internal class ImageRetryPolicy(
     private val backoffMs: (Int) -> Long = { attempt -> backoff(attempt) },
 ) {
 
-    fun withMaxRetries(limit: Int): ImageRetryPolicy =
-        if (limit == maxRetries) this else ImageRetryPolicy(maxRetries = limit, backoffMs = backoffMs)
-
     /** 值得再取一次时返回等待毫秒；null 表示就此放弃 */
     fun nextRetryMs(cause: Throwable?, retries: Int): Long? = when {
         retries >= maxRetries -> null

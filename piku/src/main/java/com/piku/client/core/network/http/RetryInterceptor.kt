@@ -30,9 +30,15 @@ class RetryInterceptor internal constructor(
         while (true) {
             if (chain.call().isCanceled()) throw IOException("Canceled")
             try {
+                val startedAt = runtime.monotonicNow()
                 val response = chain.proceed(request)
                 val decision = policy.httpFailure(response.code, retryableMethod, attempts)
                 if (decision !is RetryPolicy.Decision.Retry) return response
+                if (request.tag(OuterLayerOwnsRetry::class.java) != null &&
+                    runtime.monotonicNow() - startedAt >= SLOW_HTTP_RETRY_MS
+                ) {
+                    return response
+                }
                 attempts = decision.attempts
                 response.close()
                 diagnostics.warn(
@@ -64,4 +70,8 @@ class RetryInterceptor internal constructor(
     /** 超时类失败：重试要再吃满一个连接超时，对有时间预算的调用方不划算 */
     private fun isSlowFailure(e: IOException): Boolean =
         e is SocketTimeoutException || e is InterruptedIOException
+
+    private companion object {
+        const val SLOW_HTTP_RETRY_MS = 2_000L
+    }
 }

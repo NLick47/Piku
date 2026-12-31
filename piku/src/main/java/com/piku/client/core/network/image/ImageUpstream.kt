@@ -16,8 +16,9 @@ enum class ImageUpstream(
     /** 这条上游有没有带点 SNI 的原生通道（依赖固定 IP 表，见 DoHDns.STATIC_ADDRESSES） */
     val nativeCapable: Boolean = false,
     val referer: String? = null,
-    val sameUrlRetryLimit: Int? = null,
     val relayPort: Int? = null,
+    val directFallbackOnRelayRejected: Boolean = true,
+    val swapsRouteOnTransferFailure: Boolean = true,
 ) {
     POIPIKU(
         "cdn.poipiku.com",
@@ -38,8 +39,9 @@ enum class ImageUpstream(
         "/g/blank.gif",
         probeWithBody = false,
         referer = "https://e-hentai.org/",
-        sameUrlRetryLimit = 0,
         relayPort = 443,
+        directFallbackOnRelayRejected = false,
+        swapsRouteOnTransferFailure = false,
     ),
     ;
 

@@ -298,6 +298,11 @@ internal fun ZoomableImage(
                     onError = {
                         if (!hasFullLayer) onImageError(image.thumbnailUrl)
                     },
+                    onRetry = if (!hasFullLayer) {
+                        { onImageError(image.thumbnailUrl) }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -327,6 +332,7 @@ internal fun ZoomableImage(
                     thumbnailVisible = true
                     onImageError(fullUrl)
                 },
+                onRetry = { onImageError(fullUrl) },
             )
         }
         if (hasHdLayer && hdUrl != null) {

@@ -25,9 +25,8 @@ class ImageRetryInterceptor internal constructor(
         val url = (chain.request.data as? String)?.toHttpUrlOrNull() ?: return chain.proceed()
         val path = "${url.host}${url.encodedPath}"
         val upstream = ImageUpstream.of(url)
-        val activePolicy = upstream?.sameUrlRetryLimit?.let(policy::withMaxRetries) ?: policy
         return retryFetch(
-            policy = activePolicy,
+            policy = policy,
             fetch = { chain.proceed() },
             failureOf = { (it as? ErrorResult)?.throwable },
             onRetry = { cause, attempt, delayMs ->
@@ -72,6 +71,7 @@ internal fun switchRouteOnTransferFailure(
     controller: ImageRouteController?,
 ): Boolean {
     if (upstream == null || controller == null) return false
+    if (!upstream.swapsRouteOnTransferFailure) return false
     if (!isTransferFailure(cause)) return false
     val before = controller.route(upstream)
     when (before) {

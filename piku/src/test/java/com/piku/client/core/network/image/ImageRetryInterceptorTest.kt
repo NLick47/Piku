@@ -105,6 +105,21 @@ class ImageRetryInterceptorTest {
         assertFalse("另一条上游不该受影响", controller.useRelay(ImageUpstream.POIPIKU))
     }
 
+
+    @Test
+    fun ehimgTransferFailureRetriesTheSameNodeWithoutFlippingTheRoute() {
+        val controller = controller()
+
+        val switched = switchRouteOnTransferFailure(
+            ImageUpstream.EHENTAI,
+            ProtocolException("unexpected end of stream"),
+            controller,
+        )
+
+        assertFalse(switched)
+        assertEquals(ImageRoute.DIRECT, controller.route(ImageUpstream.EHENTAI))
+    }
+
     @Test
     fun transferFailureDoesNotBlameTheNativeRoute() {
         val controller = controller()

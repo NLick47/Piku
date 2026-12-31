@@ -208,7 +208,7 @@ test("doh route passes through and is never cached", async () => {
 test("ehimg route rebuilds dynamic H@H host/port and does not forward cookies", async () => {
   const target = "https://abc.hath.network:9527/h/x/file.webp";
   const h = setup({
-    [target]: () => new Response("webp-bytes", { status: 200 }),
+    [target]: () => new Response("webp-bytes", { status: 200, headers: { "Content-Type": "image/webp" } }),
   });
 
   const { res, body } = await h.get(
@@ -222,16 +222,88 @@ test("ehimg route rebuilds dynamic H@H host/port and does not forward cookies", 
   assert.equal(h.calls[0].headers.Cookie, undefined);
   assert.equal(res.headers.get("Cache-Control"), "public, max-age=604800, immutable");
   await h.settle();
-  assert.deepEqual([...h.store.keys()], [target]);
+  assert.deepEqual([...h.store.keys()], ["https://piku-ehimg.internal/h/x/file.webp"]);
 
   await h.get("/ehimg/abc.hath.network/9527/h/x/file.webp");
   assert.equal(h.calls.length, 1, "第二次应命中边缘缓存");
 });
 
+test("ehimg cache key ignores h@h host and volatile keystamp segment", async () => {
+  const target = "https://first.hath.network:1111/h/abc-800-1067-wbp/keystamp=1;fileindex=2;xres=800/_002.webp";
+  const h = setup({
+    [target]: () => new Response("webp-bytes", {
+      status: 200,
+      headers: { "Content-Type": "image/webp", "Content-Length": "10" },
+    }),
+  });
+
+  const first = await h.get(
+    "/ehimg/first.hath.network/1111/h/abc-800-1067-wbp/keystamp=1;fileindex=2;xres=800/_002.webp",
+  );
+  assert.equal(first.res.status, 200);
+  await h.settle();
+  assert.deepEqual([...h.store.keys()], ["https://piku-ehimg.internal/h/abc-800-1067-wbp/_002.webp"]);
+
+  const second = await h.get(
+    "/ehimg/second.hath.network/2222/h/abc-800-1067-wbp/keystamp=9;fileindex=8;xres=800/_002.webp",
+  );
+  assert.equal(second.res.status, 200);
+  assert.equal(second.body, "webp-bytes");
+  assert.equal(h.calls.length, 1, "换节点/换 keystamp 后应命中同一张图的边缘缓存");
+});
+
+test("ehimg upstream failure returns 502 and is not cached", async () => {
+  const target = "https://dead.hath.network:9527/h/x/file.webp";
+  const h = setup({
+    [target]: () => {
+      throw new Error("connect timeout");
+    },
+  });
+
+  const { res, body } = await h.get("/ehimg/dead.hath.network/9527/h/x/file.webp");
+  assert.equal(res.status, 502);
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+  assert.match(body, /ehimg upstream error/);
+  await h.settle();
+  assert.equal(h.store.size, 0);
+});
+
+test("ehimg non-image or truncated upstream body is rejected as 502", async () => {
+  const htmlTarget = "https://html.hath.network:9527/h/x/a.webp";
+  const shortTarget = "https://short.hath.network:9527/h/x/b.webp";
+  const emptyTarget = "https://empty.hath.network:9527/h/x/c.webp";
+  const h = setup({
+    [htmlTarget]: () => new Response("<html>bad</html>", {
+      status: 200,
+      headers: { "Content-Type": "text/html" },
+    }),
+    [shortTarget]: () => new Response("short", {
+      status: 200,
+      headers: { "Content-Type": "image/webp", "Content-Length": "100" },
+    }),
+    [emptyTarget]: () => new Response("", {
+      status: 200,
+      headers: { "Content-Type": "image/webp" },
+    }),
+  });
+
+  for (const path of [
+    "/ehimg/html.hath.network/9527/h/x/a.webp",
+    "/ehimg/short.hath.network/9527/h/x/b.webp",
+    "/ehimg/empty.hath.network/9527/h/x/c.webp",
+  ]) {
+    const { res } = await h.get(path);
+    assert.equal(res.status, 502, path);
+    assert.equal(res.headers.get("Cache-Control"), "no-store", path);
+  }
+  await h.settle();
+  assert.equal(h.store.size, 0);
+});
+
 test("ehimg route serves ehgt.org thumbnails on 443", async () => {
   const target = "https://ehgt.org:443/w/02/915/x.webp";
   const h = setup({
-    [target]: () => new Response("thumb", { status: 200 }),
+    [target]: () => new Response("thumb", { status: 200, headers: { "Content-Type": "image/webp" } }),
   });
 
   const { res, body } = await h.get("/ehimg/ehgt.org/443/w/02/915/x.webp");
@@ -243,7 +315,7 @@ test("ehimg route serves ehgt.org thumbnails on 443", async () => {
 test("ehimg route relays s.exhentai.org thumbnails with exhentai referer", async () => {
   const target = "https://s.exhentai.org:443/w/02/915/x.webp";
   const h = setup({
-    [target]: () => new Response("ex-thumb", { status: 200 }),
+    [target]: () => new Response("ex-thumb", { status: 200, headers: { "Content-Type": "image/webp" } }),
   });
 
   const { res, body } = await h.get("/ehimg/s.exhentai.org/443/w/02/915/x.webp");

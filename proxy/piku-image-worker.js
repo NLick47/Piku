@@ -1,5 +1,4 @@
-// Piku 中转 · Cloudflare Worker（生产入口）
-// Pages 版 piku-pages/functions/[[path]].js 保留作回退，改任一处记得对齐另一份。
+// Piku 中转 · Cloudflare Worker
 //
 // 部署：cd proxy && npx wrangler deploy
 //   wrangler.toml 里 workers_dev = false，只绑 pic-relay.cyou 自定义域；
@@ -26,6 +25,8 @@ const EH_IMG_PREFIX = "/ehimg";
 const EH_IMG_REFERER = "https://e-hentai.org/";
 const EH_IMG_EXACT_HOSTS = new Set(["ehgt.org", "s.exhentai.org"]);
 const EH_IMG_HOST_SUFFIXES = [".ehgt.org", ".hath.network"];
+const EH_IMG_CACHE_KEY_PREFIX = "https://piku-ehimg.internal";
+const EH_IMG_ORIGIN_DEADLINE_MS = 7000;
 
 /** 模型目录密文（piku-models 的 catalog 分支）：国内直连 GitHub raw 被墙，这里由 CF 出口回源 */
 const CATALOG_PATH = "/catalog/models.enc.json";
@@ -230,6 +231,55 @@ function ehImageReferer(host) {
   return h === "exhentai.org" || h.endsWith(".exhentai.org") ? "https://exhentai.org/" : EH_IMG_REFERER;
 }
 
+function isEhImgVolatileSegment(segment) {
+  return segment.toLowerCase().startsWith("keystamp=");
+}
+
+function ehImageCacheKey(pathParts) {
+  const stable = pathParts.filter((part) => !isEhImgVolatileSegment(part));
+  return new Request(`${EH_IMG_CACHE_KEY_PREFIX}/${stable.join("/")}`, { method: "GET" });
+}
+
+async function fetchEhImageOrigin(upstreamUrl, method, headers) {
+  const deadline = Date.now() + EH_IMG_ORIGIN_DEADLINE_MS;
+  let lastError = "upstream timeout";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining < 500) break;
+    try {
+      const origin = await fetch(upstreamUrl, {
+        method,
+        headers,
+        signal: AbortSignal.timeout(remaining),
+      });
+      if (!origin.ok) {
+        const text = await origin.text().catch(() => "");
+        return { ok: false, status: origin.status, headers: origin.headers, body: null, text };
+      }
+      const body = await origin.arrayBuffer();
+      const contentType = (origin.headers.get("content-type") || "").toLowerCase();
+      if (contentType && !contentType.startsWith("image/") && !contentType.startsWith("application/octet-stream")) {
+        lastError = `unexpected content-type ${contentType}`;
+        continue;
+      }
+      const encoding = origin.headers.get("content-encoding");
+      const declared = origin.headers.get("content-length");
+      if (!encoding && declared && Number.isFinite(Number(declared)) && Number(declared) !== body.byteLength) {
+        lastError = `truncated body ${body.byteLength}/${declared}`;
+        continue;
+      }
+      if (body.byteLength === 0) {
+        lastError = "empty body";
+        continue;
+      }
+      return { ok: true, status: origin.status, headers: origin.headers, body, text: "" };
+    } catch (e) {
+      lastError = e?.message || String(e);
+    }
+  }
+  return { ok: false, status: 502, headers: null, body: null, text: `ehimg upstream error: ${lastError}` };
+}
+
 async function ehentaiImage(request, url, ctx) {
   const rest = url.pathname.slice(EH_IMG_PREFIX.length);
   const parts = rest.split("/");
@@ -242,11 +292,12 @@ async function ehentaiImage(request, url, ctx) {
   if (!isAllowedEhImageHost(host) || !/^\d{1,5}$/.test(port) || portNum < 1 || portNum > 65535) {
     return new Response("bad ehimg target", { status: 400, headers: CORS });
   }
-  const path = "/" + parts.slice(3).join("/");
+  const pathParts = parts.slice(3);
+  const path = "/" + pathParts.join("/");
   const upstreamUrl = `https://${host}:${port}${path}${url.search}`;
   const cacheable = request.method === "GET";
   const cache = caches.default;
-  const cacheKey = new Request(upstreamUrl, { method: "GET" });
+  const cacheKey = ehImageCacheKey(pathParts);
 
   if (cacheable) {
     const hit = await cache.match(cacheKey);
@@ -259,29 +310,46 @@ async function ehentaiImage(request, url, ctx) {
     "Accept": "image/avif,image/webp,image/*,*/*;q=0.8",
   };
 
-  let origin;
-  try {
-    origin = await fetch(upstreamUrl, { method: request.method, headers });
-  } catch (e) {
-    return new Response("ehimg upstream error: " + e.message, {
-      status: 502,
-      headers: { ...CORS, "Cache-Control": "no-store" },
+  if (request.method === "HEAD") {
+    try {
+      const origin = await fetch(upstreamUrl, {
+        method: "HEAD",
+        headers,
+        signal: AbortSignal.timeout(EH_IMG_ORIGIN_DEADLINE_MS),
+      });
+      const h = new Headers(origin.headers);
+      h.set("Cache-Control", "no-store");
+      return withCors(new Response(null, { status: origin.status, headers: h }));
+    } catch (e) {
+      return new Response("ehimg upstream error: " + (e?.message || String(e)), {
+        status: 502,
+        headers: { ...CORS, "Cache-Control": "no-store" },
+      });
+    }
+  }
+
+  const upstream = await fetchEhImageOrigin(upstreamUrl, request.method, headers);
+  if (!upstream.ok) {
+    return new Response(upstream.text, {
+      status: upstream.status,
+      headers: { ...CORS, "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" },
     });
   }
 
-  const h = new Headers(origin.headers);
-  if (origin.ok) {
-    h.set("Cache-Control", `public, max-age=${CACHE_TTL}, immutable`);
-  } else {
-    h.set("Cache-Control", "no-store");
-  }
-  const resp = new Response(origin.body, {
-    status: origin.status,
-    statusText: origin.statusText,
+  const h = new Headers(upstream.headers);
+  h.delete("content-encoding");
+  h.delete("content-length");
+  h.delete("transfer-encoding");
+  h.delete("set-cookie");
+  h.set("Content-Length", String(upstream.body.byteLength));
+  h.set("Cache-Control", `public, max-age=${CACHE_TTL}, immutable`);
+  const resp = new Response(upstream.body, {
+    status: 200,
+    statusText: "OK",
     headers: h,
   });
 
-  if (cacheable && origin.ok) ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+  if (cacheable) ctx.waitUntil(cache.put(cacheKey, resp.clone()));
   return withCors(resp);
 }
 

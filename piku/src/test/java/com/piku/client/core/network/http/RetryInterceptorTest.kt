@@ -61,9 +61,11 @@ class RetryInterceptorTest {
         private val results: Array<out Any>,
         var proceedCount: Int = 0,
         val hosts: MutableList<String> = mutableListOf(),
+        private val onProceed: () -> Unit = {},
     ) : Interceptor.Chain {
         override fun request(): Request = request
         override fun proceed(request: Request): Response {
+            onProceed()
             proceedCount++
             hosts += request.url.host
             return when (val r = results[proceedCount - 1]) {
@@ -251,6 +253,29 @@ class RetryInterceptorTest {
 
         assertEquals(200, result.code)
         assertEquals(2, chain.proceedCount)
+    }
+
+
+    @Test
+    fun taggedSlowHttpFailureIsNotRetriedByTheInnerPolicy() {
+        var now = 0L
+        val slow = RetryInterceptor(
+            dns,
+            NetworkRuntime(now = { now }, monotonicNow = { now }, sleeper = {}),
+        )
+        val tagged = request.newBuilder()
+            .tag(OuterLayerOwnsRetry::class.java, OuterLayerOwnsRetry)
+            .build()
+        val chain = FakeChain(
+            tagged, FakeCall(tagged),
+            arrayOf(response(502), response(200)),
+            onProceed = { now += 7_000L },
+        )
+
+        val result = slow.intercept(chain)
+
+        assertEquals(502, result.code)
+        assertEquals(1, chain.proceedCount)
     }
 
     @Test

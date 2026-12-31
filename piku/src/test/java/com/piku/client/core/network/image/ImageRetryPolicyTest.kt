@@ -22,13 +22,6 @@ class ImageRetryPolicyTest {
     }
 
     @Test
-    fun retryCapCanDisableSameUrlRetries() {
-        val noRetry = policy.withMaxRetries(0)
-        assertEquals(null, noRetry.nextRetryMs(SocketTimeoutException("timeout"), retries = 0))
-        assertTrue(policy.nextRetryMs(SocketTimeoutException("timeout"), retries = 0) != null)
-    }
-
-    @Test
     fun transportFailuresAreWorthRetrying() {
         assertTrue(policy.isTransportFailure(SocketTimeoutException("connect timed out")))
         assertTrue(policy.isTransportFailure(IOException("Connection reset by peer")))

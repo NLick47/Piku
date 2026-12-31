@@ -947,6 +947,7 @@ internal fun ImagePager(
                                     onImageLoaded?.invoke(page, url)
                                 },
                                 onError = { onImageError?.invoke(page, url) },
+                                onRetry = { onImageError?.invoke(page, url) },
                             )
                         }
                     }

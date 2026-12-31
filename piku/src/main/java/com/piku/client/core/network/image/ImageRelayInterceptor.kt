@@ -125,7 +125,11 @@ class ImageRelayInterceptor(
             when (val outcome = tryRelays(chain, request, upstream, relayHealth)) {
                 is RelayOutcome.Answered -> return outcome.response
                 is RelayOutcome.Rejected -> {
-                    if (!hasRoomFor(ctx, ImageCallBudget.directWorstMs)) return outcome.response
+                    if (!upstream.directFallbackOnRelayRejected ||
+                        !hasRoomFor(ctx, ImageCallBudget.directWorstMs)
+                    ) {
+                        return outcome.response
+                    }
                     ctx.offer(detached(outcome.response))
                     return direct(chain, request, ctx, cause = null)
                 }

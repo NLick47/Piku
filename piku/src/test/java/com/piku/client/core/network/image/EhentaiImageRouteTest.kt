@@ -83,6 +83,19 @@ class EhentaiImageRouteTest {
         assertTrue("冷却结束后直连失败可再尝试中转", restored.useRelay(ImageUpstream.EHENTAI))
     }
 
+
+    @Test
+    fun relayUpstreamFailureIsReturnedForThisNodeWithoutTryingDirect() {
+        settings.setImageRouteMode(ImageRouteMode.RELAY)
+        val request = Request.Builder().url("https://abc.hath.network:9527/h/x/file.webp").build()
+        val chain = FakeChain(request, FakeCall(request), listOf(okResponse(request, 502)))
+
+        val response = ImageRelayInterceptor(controller).intercept(chain)
+
+        assertEquals(502, response.code)
+        assertEquals(listOf("pic-relay.cyou"), chain.hosts)
+    }
+
     @Test
     fun probeUsesThumbnailHostDirectlyAndEncodesItForRelay() {
         val calls = mutableListOf<Request>()

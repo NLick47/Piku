@@ -72,7 +72,6 @@ class EhRepository @Inject constructor(
     private val nlCache = HashMap<Pair<Long, Int>, String>()
     private val pageCache = HashMap<Pair<Long, Int>, CachedPage>()
     private val tokenCache = HashMap<Long, String>()
-    private val pageUserAgentIndex = HashMap<Pair<Long, Int>, Int>()
 
     private val cursorStates = object : LinkedHashMap<String, CursorState>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CursorState>?): Boolean =
@@ -91,7 +90,6 @@ class EhRepository @Inject constructor(
                 nlCache.clear()
                 pageCache.clear()
                 tokenCache.clear()
-                pageUserAgentIndex.clear()
                 cursorStates.clear()
             }
         }
@@ -395,18 +393,15 @@ class EhRepository @Inject constructor(
                 val token = galleryToken(work, site)
                 val pToken = pageTokenFor(work, token, index, site)
                 val showKey = synchronized(cacheLock) { showKeyCache[work.id] }
-                val userAgent = nextPageUserAgent(key, force)
-                val previousNode = if (force) {
-                    synchronized(cacheLock) { pageCache[key]?.url?.let(::imageNode) }
+                val userAgent = EhConfig.USER_AGENT
+                val previousUrl = if (force) {
+                    synchronized(cacheLock) { pageCache[key]?.url }
                 } else {
                     null
                 }
                 var data = fetchFreshPage(work, token, index, pToken, showKey, site, userAgent)
-                if (force && data != null && imageNode(data.imageUrl) == previousNode) {
-                    val nl = synchronized(cacheLock) { nlCache[key] }
-                    if (!nl.isNullOrBlank()) {
-                        data = fetchPageHtml(work, token, index, pToken, nl, site, userAgent)
-                    }
+                if (force && data != null && previousUrl != null && sameImageNode(data.imageUrl, previousUrl)) {
+                    switchImageNode(work, token, index, pToken, site, userAgent, previousUrl)?.let { data = it }
                 }
                 val pageData = data ?: throw AppError.Parse
                 if (EhPageParser.isQuotaUrl(pageData.imageUrl)) throw AppError.QuotaExceeded
@@ -438,18 +433,53 @@ class EhRepository @Inject constructor(
         }
     }
 
-    private fun nextPageUserAgent(key: Pair<Long, Int>, force: Boolean): String {
-        val nextIndex = synchronized(cacheLock) {
-            val current = pageUserAgentIndex[key] ?: 0
-            val next = if (force) (current + 1) % PAGE_USER_AGENTS.size else current
-            pageUserAgentIndex[key] = next
-            next
-        }
-        return PAGE_USER_AGENTS[nextIndex]
+    private fun sameImageNode(url: String?, previousUrl: String?): Boolean {
+        if (url.isNullOrBlank() || previousUrl.isNullOrBlank()) return false
+        return imageNode(url) == imageNode(previousUrl)
     }
 
     private fun imageNode(url: String): String? =
         url.toHttpUrlOrNull()?.let { "${it.host}:${it.port}" }
+
+    private suspend fun switchImageNode(
+        work: Work,
+        token: String,
+        index: Int,
+        pToken: String,
+        site: EhSite,
+        userAgent: String,
+        previousUrl: String,
+    ): EhPageData? {
+        val key = work.id to index
+        val previousNode = imageNode(previousUrl)
+        fun changed(data: EhPageData?): EhPageData? =
+            data?.takeIf { imageNode(it.imageUrl) != previousNode }
+        val cachedNl = synchronized(cacheLock) { nlCache[key] }
+        if (!cachedNl.isNullOrBlank()) {
+            changed(tryFetchPageHtml(work, token, index, pToken, cachedNl, site, userAgent))?.let { return it }
+        }
+        val htmlData = tryFetchPageHtml(work, token, index, pToken, null, site, userAgent) ?: return null
+        changed(htmlData)?.let { return it }
+        val freshNl = htmlData.nlToken?.takeIf { it.isNotBlank() } ?: return null
+        synchronized(cacheLock) { nlCache[key] = freshNl }
+        return changed(tryFetchPageHtml(work, token, index, pToken, freshNl, site, userAgent))
+    }
+
+    private suspend fun tryFetchPageHtml(
+        work: Work,
+        token: String,
+        index: Int,
+        pToken: String,
+        nlToken: String?,
+        site: EhSite,
+        userAgent: String,
+    ): EhPageData? = try {
+        fetchPageHtml(work, token, index, pToken, nlToken, site, userAgent)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
 
     private suspend fun fetchFreshPage(
         work: Work,
@@ -608,7 +638,6 @@ class EhRepository @Inject constructor(
     private companion object {
         val GALLERY_TOKEN = Regex("^[0-9a-f]{10}$")
         val PAGE_SOURCE_KEY = Regex("^s:([0-9a-f]{10}):(\\d+)$")
-        val PAGE_USER_AGENTS = listOf(EhConfig.USER_AGENT, EhConfig.DESKTOP_USER_AGENT)
         const val MAX_DETAIL_CACHE = 8
         const val MAX_PAGE_CACHE = 300
         const val MAX_CURSOR_STATES = 24
