@@ -67,6 +67,8 @@ class EhContentSource @Inject constructor(
 
     override val supportsImageDownload = true
 
+    override val detailActionDock = true
+
     override val archiveExport = EhArchiveExport(repository)
 
     override val webDavFavoriteSync = false

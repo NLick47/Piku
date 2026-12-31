@@ -199,6 +199,7 @@ class SourceWorkDetailViewModel @Inject constructor(
         val imageProgressPage: Int = 0,
         val download: DownloadItem? = null,
         val downloadSupported: Boolean = false,
+        val detailActionDock: Boolean = false,
         val dockGuideVisible: Boolean = false,
         val archiveSheet: ArchiveSheetState = ArchiveSheetState(),
         val archiveSupported: Boolean = false,
@@ -465,7 +466,8 @@ class SourceWorkDetailViewModel @Inject constructor(
         val source = sourceRegistry.byIdOrNull(work.source)
         val downloadSupported = work.kind != WorkKind.NOVEL && source?.supportsImageDownload == true
         val archiveSupported = source?.archiveExport != null
-        val showDockGuide = work.kind != WorkKind.NOVEL &&
+        val detailActionDock = work.kind != WorkKind.NOVEL && source?.detailActionDock == true
+        val showDockGuide = detailActionDock &&
             (downloadSupported || archiveSupported) &&
             !settingsRepository.detailDockGuideSeen()
         if (showDockGuide) settingsRepository.markDetailDockGuideSeen()
@@ -512,6 +514,7 @@ class SourceWorkDetailViewModel @Inject constructor(
                 imageProgressPage = settingsRepository.getImageProgress(work.key),
                 download = null,
                 downloadSupported = downloadSupported,
+                detailActionDock = detailActionDock,
                 dockGuideVisible = showDockGuide,
                 archiveSheet = ArchiveSheetState(),
                 archiveSupported = archiveSupported,

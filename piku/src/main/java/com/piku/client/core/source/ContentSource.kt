@@ -81,6 +81,8 @@ interface ContentSource {
     /** 是否支持整部图文作品离线下载；需要源能从作品解析出逐页图片地址 */
     val supportsImageDownload: Boolean get() = false
 
+    val detailActionDock: Boolean get() = false
+
     /** 源提供的整部作品归档/压缩包导出能力；null = 不支持 */
     val archiveExport: SourceArchiveExport? get() = null
 

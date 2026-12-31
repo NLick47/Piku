@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,6 +65,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -163,12 +167,24 @@ internal fun PixivDetailContent(
     /** 长按收藏格：打开收藏夹面板 */
     onBookmarkLongPress: () -> Unit = {},
     onFollowClick: () -> Unit = {},
+    onHeartFabHiddenChange: (Boolean) -> Unit = {},
     onImageLoaded: ((Int, String) -> Unit)? = null,
     onImageError: ((Int, String) -> Unit)? = null,
 ) {
+    var contentHeightPx by remember { mutableFloatStateOf(0f) }
+    var cardBottomPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    val relatedTopEstimatePx = cardBottomPx + with(LocalDensity.current) { 18.dp.toPx() }
+    val relatedUnderHeartFab = related.isNotEmpty() && relatedTopEstimatePx < contentHeightPx * 0.5f
+    LaunchedEffect(relatedUnderHeartFab) {
+        onHeartFabHiddenChange(relatedUnderHeartFab)
+    }
     val illustTitle = stringResource(R.string.pixiv_related_works)
     val mangaTitle = stringResource(R.string.pixiv_related_manga)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { contentHeightPx = it.size.height.toFloat() },
+    ) {
         val contentWidth = (maxWidth - PIXIV_CONTENT_PADDING - PIXIV_CONTENT_PADDING)
             .coerceAtLeast(0.dp)
         val illustColumns = (contentWidth / RELATED_THUMB_COLUMN_WIDTH).toInt().coerceIn(2, 4)
@@ -240,11 +256,13 @@ internal fun PixivDetailContent(
             }
             item(key = "overview", contentType = "overview") {
                 Box(
-                    Modifier.padding(
-                        start = PIXIV_CONTENT_PADDING,
-                        end = PIXIV_CONTENT_PADDING,
-                        top = 14.dp,
-                    ),
+                    Modifier
+                        .onGloballyPositioned { loc -> cardBottomPx = loc.boundsInRoot().bottom }
+                        .padding(
+                            start = PIXIV_CONTENT_PADDING,
+                            end = PIXIV_CONTENT_PADDING,
+                            top = 14.dp,
+                        ),
                 ) {
                     OverviewCard(
                         detail = detail,

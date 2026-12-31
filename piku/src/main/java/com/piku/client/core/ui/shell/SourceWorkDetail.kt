@@ -1,4 +1,6 @@
 package com.piku.client.core.ui.shell
+import com.piku.client.source.pixiv.ui.detail.BookmarkHeartFab
+import com.piku.client.source.pixiv.ui.detail.HeartFabBackToTopGap
 import com.piku.client.source.pixiv.ui.detail.PixivDetailContent
 import com.piku.client.source.pixiv.ui.novel.NovelDetailContent
 import com.piku.client.core.ui.novelcache.novelCacheReaderStatus
@@ -137,6 +139,7 @@ internal fun SourceWorkDetailScreen(
     var viewerPage by remember(work.id) { mutableStateOf(-1) }
     var imageActionPage by remember(work.id) { mutableStateOf(-1) }
     var favoriteSheetVisible by remember(work.id) { mutableStateOf(false) }
+    var heartFabHidden by remember(work.id) { mutableStateOf(false) }
     // 图区已上屏的图：看图器拿它当零延迟垫底，不依赖任何缓存命中
     val shownPainters = remember(work.id) { mutableStateMapOf<Int, Painter>() }
     val context = LocalContext.current
@@ -353,8 +356,11 @@ internal fun SourceWorkDetailScreen(
         val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
             DETAIL_TOP_BAR_HEIGHT + 12.dp
         val showDock = detail != null &&
-            work.kind != WorkKind.NOVEL &&
+            state.detailActionDock &&
             (state.downloadSupported || state.archiveSupported)
+        val showHeartFab = detail != null &&
+            work.source == WorkSource.PIXIV &&
+            work.kind != WorkKind.NOVEL
 
         when {
             state.loading && detail == null -> DetailSkeleton(topInset = topInset)
@@ -500,6 +506,7 @@ internal fun SourceWorkDetailScreen(
                     onBookmarkToggle = viewModel::toggleFavorite,
                     onBookmarkLongPress = { favoriteSheetVisible = true },
                     onFollowClick = viewModel::toggleFollow,
+                    onHeartFabHiddenChange = { heartFabHidden = it },
                 )
             }
         }
@@ -615,6 +622,16 @@ internal fun SourceWorkDetailScreen(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+        if (showHeartFab) {
+            BookmarkHeartFab(
+                hidden = heartFabHidden,
+                favorited = state.isFavorite,
+                dark = dark,
+                onToggle = viewModel::toggleFavorite,
+                onLongPress = { favoriteSheetVisible = true },
+                modifier = Modifier.align(Alignment.BottomEnd),
+            )
+        }
         BackToTopFab(
             showFab = showBackToTop,
             isScrolling = isScrolling,
@@ -632,7 +649,11 @@ internal fun SourceWorkDetailScreen(
                 }
             },
             dark = dark,
-            bottomExtra = if (showDock) DETAIL_DOCK_BACK_TO_TOP_GAP else 0.dp,
+            bottomExtra = when {
+                showDock -> DETAIL_DOCK_BACK_TO_TOP_GAP
+                showHeartFab && !heartFabHidden -> HeartFabBackToTopGap
+                else -> 0.dp
+            },
         )
         DetailTopBar(
             onBack = onBack,
