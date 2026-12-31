@@ -214,6 +214,16 @@ internal object FavoriteSyncMerge {
     }
 }
 
+
+internal fun FavoriteSyncData.withoutSyncSources(excludedSources: Set<String>): FavoriteSyncData {
+    if (excludedSources.isEmpty()) return this
+    return copy(
+        works = works.filterNot { it.source in excludedSources },
+        memberships = memberships.filterNot { it.source in excludedSources },
+        tombstones = tombstones.filterNot { it.source != null && it.source in excludedSources },
+    )
+}
+
 internal class FavoriteSyncSnapshotStore(
     private val file: File,
     private val json: Json,

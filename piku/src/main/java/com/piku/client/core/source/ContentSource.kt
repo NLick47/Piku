@@ -84,6 +84,9 @@ interface ContentSource {
     /** 源提供的整部作品归档/压缩包导出能力；null = 不支持 */
     val archiveExport: SourceArchiveExport? get() = null
 
+    /** 该源收藏是否参与 WebDAV 同步（元数据与内容备份）；false = 仅保存在本机 */
+    val webDavFavoriteSync: Boolean get() = true
+
     val contentInvalidation: Flow<Unit>? get() = null
 
     /** 应用内看图的作品页列表；只有声明 [SourceWorkOpen.InAppViewer] 的源会被调到 */

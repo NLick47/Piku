@@ -69,6 +69,8 @@ class EhContentSource @Inject constructor(
 
     override val archiveExport = EhArchiveExport(repository)
 
+    override val webDavFavoriteSync = false
+
     override val contentInvalidation: Flow<Unit> = session.site.drop(1).map { }
 
     override suspend fun page(
