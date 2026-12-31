@@ -92,6 +92,20 @@ import kotlinx.coroutines.delay
 internal fun feedThumbUrl(url: String): String =
     if ("_640.jpg" in url) url.replace("_640.jpg", "_360.jpg") else url
 
+internal fun seamlessThumbUrl(url: String): String {
+    val downgraded = feedThumbUrl(url)
+    if (!downgraded.startsWith("https://i.pximg.net/")) return downgraded
+    val raw = downgraded.removePrefix("https://i.pximg.net/")
+    val path = if (raw.startsWith("c/")) raw.removePrefix("c/").substringAfter('/') else raw
+    if (!path.startsWith("img-master/")) return downgraded
+    val square = when {
+        path.endsWith("_master1200.jpg") -> path.removeSuffix("_master1200.jpg") + "_square1200.jpg"
+        path.endsWith("_square1200.jpg") -> path
+        else -> return downgraded
+    }
+    return "https://i.pximg.net/c/360x360_70/$square"
+}
+
 /**
  * 通栏大卡位（榜单 rank 1）的图档：榜单接口给的是 `c/480x960` 裁切档，铺满通栏会糊一档，
  * 换成同文件的 master1200——详情页首图同款，共享转场直接命中缓存，且通栏只有 rank 1

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -104,6 +105,7 @@ import kotlinx.coroutines.launch
 private val DETAIL_BACK_TO_TOP_AFTER = 300.dp
 private val DETAIL_DOCK_BACK_TO_TOP_GAP = 64.dp
 private val DETAIL_DOCK_SNACKBAR_CLEARANCE = 76.dp
+private const val DETAIL_GO_TOP_ANIMATE_MAX_INDEX = 6
 
 @Composable
 internal fun SourceWorkDetailScreen(
@@ -312,15 +314,41 @@ internal fun SourceWorkDetailScreen(
         val detail = state.detail
         // 顶栏是浮层，所有状态下常驻（与 poipiku 详情同构）；内容顶部按顶栏高度让位
         val scrollState = rememberScrollState()
-        val scrolled by remember { derivedStateOf { scrollState.value > 0 } }
+        val listState = rememberLazyListState()
+        val lazyDetail = work.kind != WorkKind.NOVEL
+        LaunchedEffect(lazyDetail, work.kind, work.source) {
+            Log.d(
+                "PikuDiag",
+                "detail scroll mode=${if (lazyDetail) "lazy" else "scroll"} " +
+                    "kind=${work.kind} source=${work.source}",
+            )
+        }
+        val scrolled by remember(lazyDetail) {
+            derivedStateOf {
+                if (lazyDetail) {
+                    listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+                } else {
+                    scrollState.value > 0
+                }
+            }
+        }
         // 回顶 FAB：滚过约半屏出现、滚动进行中隐藏（与首页同款），看图器/阅读器盖过它
         val isScrolling = remember { mutableStateOf(false) }
-        LaunchedEffect(scrollState) {
-            snapshotFlow { scrollState.isScrollInProgress }.collect { isScrolling.value = it }
+        LaunchedEffect(scrollState, listState, lazyDetail) {
+            snapshotFlow {
+                if (lazyDetail) listState.isScrollInProgress else scrollState.isScrollInProgress
+            }.collect { isScrolling.value = it }
         }
         val backToTopAfterPx = with(LocalDensity.current) { DETAIL_BACK_TO_TOP_AFTER.toPx() }
-        val showBackToTop = remember(backToTopAfterPx) {
-            derivedStateOf { scrollState.value > backToTopAfterPx }
+        val showBackToTop = remember(backToTopAfterPx, lazyDetail) {
+            derivedStateOf {
+                if (lazyDetail) {
+                    listState.firstVisibleItemIndex > 0 ||
+                        listState.firstVisibleItemScrollOffset > backToTopAfterPx
+                } else {
+                    scrollState.value > backToTopAfterPx
+                }
+            }
         }
         val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
             DETAIL_TOP_BAR_HEIGHT + 12.dp
@@ -417,7 +445,7 @@ internal fun SourceWorkDetailScreen(
                     dark = dark,
                     sharedKey = workSharedKey(work.authorId, work.id),
                     language = state.language,
-                    scrollState = scrollState,
+                    listState = listState,
                     topInset = topInset,
                     sourceThumbnailUrl = work.thumbnailUrl,
                     initialImagePage = state.imageProgressPage,
@@ -590,7 +618,19 @@ internal fun SourceWorkDetailScreen(
         BackToTopFab(
             showFab = showBackToTop,
             isScrolling = isScrolling,
-            onGoTop = { scrollState.scrollToTopSmart(scope) },
+            onGoTop = {
+                if (lazyDetail) {
+                    scope.launch {
+                        if (listState.firstVisibleItemIndex > DETAIL_GO_TOP_ANIMATE_MAX_INDEX) {
+                            listState.scrollToItem(0)
+                        } else {
+                            listState.animateScrollToItem(0)
+                        }
+                    }
+                } else {
+                    scrollState.scrollToTopSmart(scope)
+                }
+            },
             dark = dark,
             bottomExtra = if (showDock) DETAIL_DOCK_BACK_TO_TOP_GAP else 0.dp,
         )

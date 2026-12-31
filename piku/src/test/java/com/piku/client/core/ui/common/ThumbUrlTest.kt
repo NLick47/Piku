@@ -1,0 +1,35 @@
+package com.piku.client.core.ui.common
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ThumbUrlTest {
+
+    @Test
+    fun seamlessPixivMasterThumbIsDowngradedToSquare360() {
+        assertEquals(
+            "https://i.pximg.net/c/360x360_70/img-master/img/2026/10/06/03/18/15/7_p0_square1200.jpg",
+            seamlessThumbUrl("https://i.pximg.net/c/540x540_70/img-master/img/2026/10/06/03/18/15/7_p0_master1200.jpg"),
+        )
+        assertEquals(
+            "https://i.pximg.net/c/360x360_70/img-master/img/2026/10/06/03/18/15/7_p0_square1200.jpg",
+            seamlessThumbUrl("https://i.pximg.net/img-master/img/2026/10/06/03/18/15/7_p0_master1200.jpg"),
+        )
+    }
+
+    @Test
+    fun seamlessPoipikuThumbStaysOnFeedTier() {
+        assertEquals(
+            "https://cdn.poipiku.com/user_img/a/1_360.jpg",
+            seamlessThumbUrl("https://cdn.poipiku.com/user_img/a/1_640.jpg"),
+        )
+    }
+
+    @Test
+    fun seamlessUnknownPixivShapeIsLeftUntouched() {
+        val custom = "https://i.pximg.net/c/250x250_80_a2/custom-thumb/img/a/2_p0_custom1200.jpg"
+        assertEquals(custom, seamlessThumbUrl(custom))
+        val unknown = "https://i.pximg.net/c/540x540_70/img-master/img/a/3_p0.jpg"
+        assertEquals(unknown, seamlessThumbUrl(unknown))
+    }
+}

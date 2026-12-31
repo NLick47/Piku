@@ -2,7 +2,7 @@ package com.piku.client.core.ui.feature.search
 
 /** 搜索页结果区：三 Tab 的作品瀑布流 / 用户列表 / 标签卡片与空错态 */
 
-
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -45,7 +46,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +85,7 @@ import com.piku.client.core.ui.common.labelRes
 import com.piku.client.core.ui.common.TextWorkBlurb
 import com.piku.client.core.ui.common.TextWorkCard
 import com.piku.client.core.ui.common.WorkCard
-import com.piku.client.core.ui.common.feedThumbUrl
+import com.piku.client.core.ui.common.seamlessThumbUrl
 import com.piku.client.source.pixiv.ui.novel.NovelWorkCard
 import com.piku.client.core.ui.shell.ProportionalWorkCard
 import com.piku.client.core.ui.theme.PikuColors
@@ -93,7 +97,6 @@ import com.piku.client.core.ui.theme.WorkCardBgDark
 import com.piku.client.core.ui.theme.WorkCardBorderDark
 import com.piku.client.core.ui.theme.WorkCardInfoBgDark
 import com.piku.client.core.ui.theme.WorkCardPlaceholderDark
-import com.piku.client.core.ui.theme.LocalDarkTheme
 import com.piku.client.app.navigation.sharedWorkBounds
 import com.piku.client.app.navigation.workSharedKey
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -649,6 +652,7 @@ private fun TagCardItem(
 @Composable
 private fun SeamlessWorkGrid(
     works: List<Work>,
+    gridState: LazyGridState,
     loadingMore: Boolean,
     loadMoreErrorRes: Int?,
     endReached: Boolean,
@@ -657,10 +661,26 @@ private fun SeamlessWorkGrid(
     onWorkClick: (Work) -> Unit,
     dark: Boolean,
 ) {
-    val gridState = rememberLazyGridState()
     val currentEndReached by rememberUpdatedState(endReached)
     val currentLoadingMore by rememberUpdatedState(loadingMore)
     val currentLoadMoreErrorRes by rememberUpdatedState(loadMoreErrorRes)
+    LaunchedEffect(works.firstOrNull()?.id, works.size) {
+        val firstThumb = works.firstOrNull { it.thumbnailUrl.isNotBlank() }?.thumbnailUrl
+        Log.d(
+            "PikuDiag",
+            "seamlessGrid works=${works.size} thumb=${firstThumb?.let(::seamlessThumbUrl)}",
+        )
+    }
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.size }
+            .distinctUntilChanged()
+            .collect { visible ->
+                Log.d(
+                    "PikuDiag",
+                    "seamlessGrid visible=$visible first=${gridState.firstVisibleItemIndex}",
+                )
+            }
+    }
     LaunchedEffect(gridState, works.size) {
         snapshotFlow {
             val info = gridState.layoutInfo
@@ -681,7 +701,7 @@ private fun SeamlessWorkGrid(
         contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
     ) {
         items(works, key = { it.key.toString() }) { work ->
-            SeamlessThumbCard(work = work, onClick = onWorkClick)
+            SeamlessThumbCard(work = work, dark = dark, onClick = onWorkClick)
         }
         when {
             loadMoreErrorRes != null -> item(span = { GridItemSpan(3) }) {
@@ -704,9 +724,9 @@ private fun SeamlessWorkGrid(
 @Composable
 private fun SeamlessThumbCard(
     work: Work,
+    dark: Boolean,
     onClick: (Work) -> Unit,
 ) {
-    val dark = LocalDarkTheme.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -730,7 +750,7 @@ private fun SeamlessThumbCard(
             }
         } else {
             AsyncImage(
-                model = feedThumbUrl(work.thumbnailUrl),
+                model = seamlessThumbUrl(work.thumbnailUrl),
                 contentDescription = work.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -774,9 +794,23 @@ private fun SearchWorkGrid(
     singleColumn: Boolean = false,
     seamless: Boolean = false,
 ) {
+    var anchorIndex by remember { mutableIntStateOf(0) }
+    val safeAnchor = anchorIndex.coerceIn(0, (works.size - 1).coerceAtLeast(0))
+    LaunchedEffect(seamless, works.size) {
+        Log.d(
+            "PikuDiag",
+            "searchGrid mode=${if (seamless) "seamless" else "standard"} " +
+                "works=${works.size} anchor=$safeAnchor",
+        )
+    }
     if (seamless) {
+        val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = safeAnchor)
+        LaunchedEffect(gridState) {
+            snapshotFlow { gridState.firstVisibleItemIndex }.collect { anchorIndex = it }
+        }
         SeamlessWorkGrid(
             works = works,
+            gridState = gridState,
             loadingMore = loadingMore,
             loadMoreErrorRes = loadMoreErrorRes,
             endReached = endReached,
@@ -787,7 +821,10 @@ private fun SearchWorkGrid(
         )
         return
     }
-    val gridState = rememberLazyStaggeredGridState()
+    val gridState = rememberLazyStaggeredGridState(initialFirstVisibleItemIndex = safeAnchor)
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.firstVisibleItemIndex }.collect { anchorIndex = it }
+    }
     val currentEndReached by rememberUpdatedState(endReached)
     val currentLoadingMore by rememberUpdatedState(loadingMore)
     val currentLoadMoreErrorRes by rememberUpdatedState(loadMoreErrorRes)

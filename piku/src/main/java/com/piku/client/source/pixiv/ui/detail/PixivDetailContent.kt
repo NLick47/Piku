@@ -13,7 +13,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,9 +22,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,10 +33,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Favorite
@@ -46,14 +48,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -65,9 +64,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,6 +97,7 @@ import com.piku.client.core.ui.theme.ShadowAmbient
 import com.piku.client.core.ui.theme.ShadowSpot
 import com.piku.client.core.ui.theme.SoftBorderDark
 import com.piku.client.core.ui.theme.SoftBorderLight
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.util.Locale
 
 /** 信息区左右留白（与 poipiku 详情同一把尺子） */
@@ -109,25 +106,14 @@ private val PIXIV_CONTENT_PADDING = 20.dp
 private val RELATED_COLUMN_WIDTH = 112.dp
 private val RELATED_THUMB_COLUMN_WIDTH = 80.dp
 
-// 相关作品首批先渲染这么多，滚到快到底再追加同量
-private const val RELATED_BATCH = 20
-
-// 离底部还剩这么远就开始要下一批
-private val RELATED_PRELOAD_DISTANCE = 600.dp
-
-/** 离底不足预载距离；viewportSize 为 0 表示还没量过，此时 maxValue 是哨兵值不可作依据 */
-private fun isNearBottom(scrollState: ScrollState, preloadPx: Float): Boolean =
-    scrollState.viewportSize > 0 &&
-        scrollState.value + scrollState.viewportSize >= scrollState.maxValue - preloadPx
-
 @Composable
 internal fun PixivDetailContent(
     detail: WorkDetail,
     stats: WorkStats?,
     dark: Boolean,
     language: AppLanguage,
-    /** 由页面持有的滚动状态：顶栏据此决定标题是否淡入 */
-    scrollState: ScrollState = rememberScrollState(),
+    /** 由页面持有的列表状态：顶栏据此决定标题是否淡入 */
+    listState: LazyListState = rememberLazyListState(),
     /** 顶部让位给浮起来的顶栏 */
     topInset: Dp = 12.dp,
     /** 图区共享元素 key：与列表卡片配对做 hero 形变；空串 = 不参与过渡 */
@@ -177,101 +163,123 @@ internal fun PixivDetailContent(
     /** 长按收藏格：打开收藏夹面板 */
     onBookmarkLongPress: () -> Unit = {},
     onFollowClick: () -> Unit = {},
-    onHeartFabHiddenChange: (Boolean) -> Unit = {},
     onImageLoaded: ((Int, String) -> Unit)? = null,
     onImageError: ((Int, String) -> Unit)? = null,
 ) {
-    var contentHeightPx by remember { mutableFloatStateOf(0f) }
-    var cardBottomPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
-    val relatedTopEstimatePx = cardBottomPx + with(LocalDensity.current) { 18.dp.toPx() }
-    val relatedUnderHeartFab = related.isNotEmpty() && relatedTopEstimatePx < contentHeightPx * 0.5f
-    LaunchedEffect(relatedUnderHeartFab) {
-        onHeartFabHiddenChange(relatedUnderHeartFab)
-    }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .onGloballyPositioned { contentHeightPx = it.size.height.toFloat() }
-            .verticalScroll(scrollState),
-    ) {
-        // 图通栏：左右到边、顶到顶栏下面，不钻到状态栏底下。
-        // 共享元素 Box 只包图区本体：topInset 留在外面，hero 形变落点不含状态栏空档
-        Column(Modifier.padding(top = topInset)) {
-            Box(
-                Modifier
-                    .sharedWorkBounds(sharedKey)
-                    .fillMaxWidth()
-                    .animateContentSize(),
-            ) {
-                ImagePager(
-                    detail = detail,
-                    dark = dark,
-                    sourceThumbnailUrl = sourceThumbnailUrl,
-                    initialImagePage = initialImagePage,
-                    knownAspect = knownAspect,
-                    prefetchEnabled = prefetchEnabled,
-                    fullBleed = true,
-                    onImageClick = onImageClick,
-                    onImageLongPress = onImageLongPress,
-                    onImageShown = onImageShown,
-                    onImageLoaded = onImageLoaded,
-                    onImageError = onImageError,
-                    // pixiv 没有密码、小说与访问门，这几路回调留空
-                    onWorkClick = { _, _, _ -> },
-                    password = "",
-                    onPasswordChange = {},
-                    onPasswordSubmit = {},
-                    passwordLoading = false,
-                    onOpenNovelReader = {},
-                    imageTranslated = imageTranslated,
-                    imageTranslatingPage = imageTranslatingPage,
-                    translatedImages = translatedImages,
-                    onPageChanged = onPageChanged,
-                )
-            }
+    val illustTitle = stringResource(R.string.pixiv_related_works)
+    val mangaTitle = stringResource(R.string.pixiv_related_manga)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val contentWidth = (maxWidth - PIXIV_CONTENT_PADDING - PIXIV_CONTENT_PADDING)
+            .coerceAtLeast(0.dp)
+        val illustColumns = (contentWidth / RELATED_THUMB_COLUMN_WIDTH).toInt().coerceIn(2, 4)
+        val mangaColumns = (contentWidth / RELATED_COLUMN_WIDTH).toInt().coerceIn(2, 4)
+        val illustCount = related.count { !it.isManga }
+        val mangaCount = related.count { it.isManga }
+        val totalRows = (illustCount + illustColumns - 1) / illustColumns +
+            (mangaCount + mangaColumns - 1) / mangaColumns
+        LaunchedEffect(related.size, illustColumns, mangaColumns) {
+            Log.d(
+                "PikuDiag",
+                "pixivRelated total=$illustCount+$mangaCount rows=$totalRows " +
+                    "columns=$illustColumns/$mangaColumns",
+            )
         }
-        Column(
-            Modifier.padding(
-                start = PIXIV_CONTENT_PADDING,
-                end = PIXIV_CONTENT_PADDING,
-                top = 14.dp,
-                bottom = 96.dp,
-            ),
-        ) {
-            Box(
-                Modifier.onGloballyPositioned { loc ->
-                    cardBottomPx = loc.boundsInRoot().bottom
-                },
-            ) {
-                OverviewCard(
-                    detail = detail,
-                    stats = stats,
-                    dark = dark,
-                    language = language,
-                    onAuthorClick = onAuthorClick,
-                    authorClickable = authorClickable,
-                    onTagClick = onTagClick,
-                    customTags = customTags,
-                    onToggleCustomTag = onToggleCustomTag,
-                    showTranslation = showTranslation,
-                    translating = translating,
-                    onToggleTranslation = onToggleTranslation,
-                    onRetranslate = onRetranslate,
-                    showTranslatedTags = showTranslatedTags,
-                    tagsTranslating = tagsTranslating,
-                    onToggleTagsTranslation = onToggleTagsTranslation,
-                    followed = followed,
-                    showFollow = showFollow,
-                    followSending = followSending,
-                    followQuiet = followQuiet,
-                    onFollowClick = onFollowClick,
-                )
+        LaunchedEffect(listState, totalRows) {
+            snapshotFlow {
+                listState.layoutInfo.visibleItemsInfo.count {
+                    (it.key as? String)?.startsWith("related-row-") == true
+                }
             }
-            RelatedRow(
+                .distinctUntilChanged()
+                .collect { visibleRows ->
+                    Log.d("PikuDiag", "pixivRelated visibleRows=$visibleRows totalRows=$totalRows")
+                }
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 96.dp),
+        ) {
+            item(key = "image", contentType = "image") {
+                // 图通栏：左右到边、顶到顶栏下面，不钻到状态栏底下。
+                // 共享元素 Box 只包图区本体：topInset 留在外面，hero 形变落点不含状态栏空档
+                Column(Modifier.padding(top = topInset)) {
+                    Box(
+                        Modifier
+                            .sharedWorkBounds(sharedKey)
+                            .fillMaxWidth()
+                            .animateContentSize(),
+                    ) {
+                        ImagePager(
+                            detail = detail,
+                            dark = dark,
+                            sourceThumbnailUrl = sourceThumbnailUrl,
+                            initialImagePage = initialImagePage,
+                            knownAspect = knownAspect,
+                            prefetchEnabled = prefetchEnabled,
+                            fullBleed = true,
+                            onImageClick = onImageClick,
+                            onImageLongPress = onImageLongPress,
+                            onImageShown = onImageShown,
+                            onImageLoaded = onImageLoaded,
+                            onImageError = onImageError,
+                            // pixiv 没有密码、小说与访问门，这几路回调留空
+                            onWorkClick = { _, _, _ -> },
+                            password = "",
+                            onPasswordChange = {},
+                            onPasswordSubmit = {},
+                            passwordLoading = false,
+                            onOpenNovelReader = {},
+                            imageTranslated = imageTranslated,
+                            imageTranslatingPage = imageTranslatingPage,
+                            translatedImages = translatedImages,
+                            onPageChanged = onPageChanged,
+                        )
+                    }
+                }
+            }
+            item(key = "overview", contentType = "overview") {
+                Box(
+                    Modifier.padding(
+                        start = PIXIV_CONTENT_PADDING,
+                        end = PIXIV_CONTENT_PADDING,
+                        top = 14.dp,
+                    ),
+                ) {
+                    OverviewCard(
+                        detail = detail,
+                        stats = stats,
+                        dark = dark,
+                        language = language,
+                        onAuthorClick = onAuthorClick,
+                        authorClickable = authorClickable,
+                        onTagClick = onTagClick,
+                        customTags = customTags,
+                        onToggleCustomTag = onToggleCustomTag,
+                        showTranslation = showTranslation,
+                        translating = translating,
+                        onToggleTranslation = onToggleTranslation,
+                        onRetranslate = onRetranslate,
+                        showTranslatedTags = showTranslatedTags,
+                        tagsTranslating = tagsTranslating,
+                        onToggleTagsTranslation = onToggleTagsTranslation,
+                        followed = followed,
+                        showFollow = showFollow,
+                        followSending = followSending,
+                        followQuiet = followQuiet,
+                        onFollowClick = onFollowClick,
+                    )
+                }
+            }
+            relatedItems(
                 works = related,
                 loading = relatedLoading,
-                scrollState = scrollState,
                 seedIsManga = detail.isManga,
+                illustTitle = illustTitle,
+                mangaTitle = mangaTitle,
+                illustColumns = illustColumns,
+                mangaColumns = mangaColumns,
+                horizontalPadding = PIXIV_CONTENT_PADDING,
                 onClick = onRelatedClick,
             )
         }
@@ -723,47 +731,120 @@ internal fun TagsBlock(
     )
 }
 
-@Composable
-private fun RelatedRow(
+private fun LazyListScope.relatedItems(
     works: List<Work>,
     loading: Boolean,
-    scrollState: ScrollState,
     seedIsManga: Boolean,
+    illustTitle: String,
+    mangaTitle: String,
+    illustColumns: Int,
+    mangaColumns: Int,
+    horizontalPadding: Dp,
     onClick: (Work) -> Unit,
 ) {
     if (works.isEmpty() && !loading) return
     val illusts = works.filterNot { it.isManga }
     val mangas = works.filter { it.isManga }
-    val mangaSection: @Composable () -> Unit = {
-        RelatedHeader(stringResource(R.string.pixiv_related_manga))
-        RelatedPagedGrid(
-            works = mangas,
-            scrollState = scrollState,
-            columnWidth = RELATED_COLUMN_WIDTH,
-            label = "manga",
-            card = { work, modifier -> RelatedMangaCard(work, onClick, modifier) },
-        )
-    }
-    val illustSection: @Composable () -> Unit = {
-        RelatedHeader(stringResource(R.string.pixiv_related_works))
-        if (illusts.isEmpty()) {
-            RelatedPlaceholderRow()
-        } else {
-            RelatedPagedGrid(
-                works = illusts,
-                scrollState = scrollState,
-                columnWidth = RELATED_THUMB_COLUMN_WIDTH,
+    if (seedIsManga) {
+        if (mangas.isNotEmpty()) {
+            relatedSection(
+                label = "manga",
+                title = mangaTitle,
+                works = mangas,
+                columns = mangaColumns,
+                mangaCard = true,
+                showPlaceholder = false,
+                horizontalPadding = horizontalPadding,
+                onClick = onClick,
+            )
+        }
+        if (illusts.isNotEmpty() || loading) {
+            relatedSection(
                 label = "illust",
-                card = { work, modifier -> RelatedThumbCard(work, onClick, modifier) },
+                title = illustTitle,
+                works = illusts,
+                columns = illustColumns,
+                mangaCard = false,
+                showPlaceholder = true,
+                horizontalPadding = horizontalPadding,
+                onClick = onClick,
+            )
+        }
+    } else {
+        if (illusts.isNotEmpty() || loading) {
+            relatedSection(
+                label = "illust",
+                title = illustTitle,
+                works = illusts,
+                columns = illustColumns,
+                mangaCard = false,
+                showPlaceholder = true,
+                horizontalPadding = horizontalPadding,
+                onClick = onClick,
+            )
+        }
+        if (mangas.isNotEmpty()) {
+            relatedSection(
+                label = "manga",
+                title = mangaTitle,
+                works = mangas,
+                columns = mangaColumns,
+                mangaCard = true,
+                showPlaceholder = false,
+                horizontalPadding = horizontalPadding,
+                onClick = onClick,
             )
         }
     }
-    if (seedIsManga) {
-        if (mangas.isNotEmpty()) mangaSection()
-        if (illusts.isNotEmpty() || loading) illustSection()
-    } else {
-        if (illusts.isNotEmpty() || loading) illustSection()
-        if (mangas.isNotEmpty()) mangaSection()
+}
+
+private fun LazyListScope.relatedSection(
+    label: String,
+    title: String,
+    works: List<Work>,
+    columns: Int,
+    mangaCard: Boolean,
+    showPlaceholder: Boolean,
+    horizontalPadding: Dp,
+    onClick: (Work) -> Unit,
+) {
+    item(key = "related-header-$label", contentType = "related-header") {
+        Box(Modifier.padding(horizontal = horizontalPadding)) {
+            RelatedHeader(title)
+        }
+    }
+    if (works.isEmpty()) {
+        if (showPlaceholder) {
+            item(key = "related-placeholder-$label", contentType = "related-placeholder") {
+                Box(Modifier.padding(horizontal = horizontalPadding)) {
+                    RelatedPlaceholderRow()
+                }
+            }
+        }
+        return
+    }
+    val rows = works.chunked(columns)
+    items(
+        count = rows.size,
+        key = { index -> "related-row-$label-${rows[index].first().id}" },
+        contentType = { "related-row" },
+    ) { index ->
+        val row = rows[index]
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding),
+        ) {
+            row.forEach { work ->
+                val cardModifier = Modifier.weight(1f)
+                if (mangaCard) {
+                    RelatedMangaCard(work, onClick, cardModifier)
+                } else {
+                    RelatedThumbCard(work, onClick, cardModifier)
+                }
+            }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
     }
 }
 
@@ -777,43 +858,6 @@ private fun RelatedHeader(text: String) {
         fontWeight = FontWeight.SemiBold,
     )
     Spacer(Modifier.height(10.dp))
-}
-
-@Composable
-private fun RelatedPagedGrid(
-    works: List<Work>,
-    scrollState: ScrollState,
-    columnWidth: Dp,
-    label: String,
-    card: @Composable (Work, Modifier) -> Unit,
-) {
-    var shown by rememberSaveable { mutableIntStateOf(RELATED_BATCH) }
-    val preloadPx = with(LocalDensity.current) { RELATED_PRELOAD_DISTANCE.toPx() }
-    val nearBottom by remember(preloadPx) {
-        derivedStateOf { isNearBottom(scrollState, preloadPx) }
-    }
-    LaunchedEffect(nearBottom, works.size, shown) {
-        val from = shown
-        val append = nearBottom && isNearBottom(scrollState, preloadPx)
-        if (append) shown = (from + RELATED_BATCH).coerceAtMost(works.size)
-        Log.d(
-            "PikuDiag",
-            "related $label append=$append total=${works.size} shown=$from->$shown " +
-                "scroll=${scrollState.value}/${scrollState.maxValue}",
-        )
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = (maxWidth / columnWidth).toInt().coerceIn(2, 4)
-        val rows = works.take(shown).chunked(columns)
-        Column {
-            rows.forEach { row ->
-                Row {
-                    row.forEach { work -> card(work, Modifier.weight(1f)) }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
 }
 
 @Composable
